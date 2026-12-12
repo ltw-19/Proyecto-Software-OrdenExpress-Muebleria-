@@ -1,0 +1,880 @@
+classDiagram
+%% ==============================================================================
+%% DIAGRAMA DE CLASES INTEGRAL CORREGIDO - ORDENEXPRESS MUEBLERÍA
+%% ==============================================================================
+
+%% ======================================================================
+%% FRONTEND: APP Y ENRUTADOR (app/, router/)
+%% ======================================================================
+class MainJS {
+  <<App>>
+  +createApp()
+  +mount()
+}
+
+class AppVue {
+  <<Component>>
+}
+
+class EnrutadorJS {
+  <<Router>>
+  +routes: Array
+  +beforeEach()
+}
+
+%% ======================================================================
+%% FRONTEND: VISTAS (vistas/)
+%% ======================================================================
+class VistaCatalogo {
+  <<View>>
+  -muebles: ref~Array~
+  -categorias: ref~Array~
+  -busqueda: ref~String~
+  -categoriaSeleccionada: ref~String~
+  -cargando: ref~Boolean~
+  +cargarMuebles(): Promise~void~
+  +cargarCategorias(): Promise~void~
+  +manejarAnadirCarrito(payload: Object): Promise~void~
+  +limpiarFiltros(): void
+}
+
+class VistaDetalleMueble {
+  <<View>>
+  -mueble: ref~Object~
+  -cantidad: ref~Number~
+  -cargando: ref~Boolean~
+  +cargarMueble(): Promise~void~
+  +anadirAlCarrito(): Promise~void~
+}
+
+class VistaInventario {
+  <<View>>
+  -muebles: ref~Array~
+  -formulario: ref~Object~
+  -guardando: ref~Boolean~
+  +cargarMuebles(): Promise~void~
+  +abrirModalRegistro(): void
+  +cerrarModalRegistro(): void
+  +guardarMueble(): Promise~void~
+  +manejarTecladoFormulario(e: Event): void
+}
+
+class VistaCarrito {
+  <<View>>
+  -carrito: ref~Object~
+  -cargando: ref~Boolean~
+  -procesando: ref~Boolean~
+  -datosEntrega: ref~Object~
+  +cargarCarrito(): Promise~void~
+  +actualizarCantidad(idMueble: String, cant: Number): Promise~void~
+  +eliminarItem(idMueble: String): Promise~void~
+  +vaciarCarrito(): Promise~void~
+  +realizarPedido(): Promise~void~
+}
+
+class VistaMisPedidos {
+  <<View>>
+  -pedidos: ref~Array~
+  -cargando: ref~Boolean~
+  +cargarPedidos(): Promise~void~
+  +descargarPdf(pedido: Object): Promise~void~
+  +abrirWhatsapp(enlace: String): void
+  +eliminarPedido(pedido: Object): Promise~void~
+}
+
+class VistaPedidosRecibidos {
+  <<View>>
+  -pedidos: ref~Array~
+  -filtroEstado: ref~String~
+  -terminoBusqueda: ref~String~
+  +cargarPedidos(): Promise~void~
+  +aprobarPedido(pedido: Object): Promise~void~
+  +rechazarPedido(pedido: Object): Promise~void~
+  +eliminarPedido(pedido: Object): Promise~void~
+  +alternarDetalle(id: String): void
+}
+
+class VistaDetallePedido {
+  <<View>>
+  -pedido: ref~Object~
+  +cargarDetalle(): Promise~void~
+  +aprobar(): Promise~void~
+  +rechazar(): Promise~void~
+  +eliminar(): Promise~void~
+}
+
+class VistaIngreso {
+  <<View>>
+  -correo: ref~String~
+  -clave: ref~String~
+  -cargando: ref~Boolean~
+  +iniciarSesion(): Promise~void~
+}
+
+class VistaRegistro {
+  <<View>>
+  -formulario: ref~Object~
+  -guardando: ref~Boolean~
+  +registrarUsuario(): Promise~void~
+}
+
+class VistaDatosPersonales {
+  <<View>>
+  -formulario: ref~Object~
+  -guardando: ref~Boolean~
+  +cargarPerfil(): Promise~void~
+  +guardarCambios(): Promise~void~
+}
+
+class VistaGestionRoles {
+  <<View>>
+  -usuarios: ref~Array~
+  +cargarUsuarios(): Promise~void~
+  +cambiarRol(idUsuario: String, nuevoRol: String): Promise~void~
+}
+
+class VistaNoAutorizado {
+  <<View>>
+}
+
+%% ======================================================================
+%% FRONTEND: COMPONENTES UI REUTILIZABLES (componentes/)
+%% ======================================================================
+class BarraNavegacion {
+  <<Component>>
+  +cerrarSesion(): void
+}
+
+class TarjetaMueble {
+  <<Component>>
+  +mueble: Object
+  -cantidad: ref~Number~
+  -imagenConError: ref~Boolean~
+  +agregarAlCarrito(): void
+  +manejarErrorImagen(): void
+}
+
+class VentanaFlotante {
+  <<Component>>
+  +mostrar: Boolean
+  +titulo: String
+  +mensaje: String
+  +tipo: String
+  +textoBoton: String
+  +cerrarAlFondo: Boolean
+  +cerrar(): void
+  +manejarClicFondo(e: Event): void
+}
+
+class AlertaMensaje {
+  <<Component>>
+  +tipo: String
+  +mensaje: String
+  +cerrar(): void
+}
+
+%% ======================================================================
+%% FRONTEND: SERVICIOS Y ESTADO (servicios/, estado/)
+%% ======================================================================
+class ApiJS {
+  <<Service>>
+  +clienteAxios: AxiosInstance
+  +configurarInterceptores(): void
+}
+
+class MuebleServicioJS {
+  <<Service>>
+  +obtenerMuebles(filtros: Object): Promise~Array~
+  +obtenerPorId(id: String): Promise~Object~
+  +obtenerCategorias(): Promise~Array~
+  +registrarMueble(datos: Object): Promise~Object~
+}
+
+class PedidoServicioJS {
+  <<Service>>
+  +registrar(datosEntrega: Object): Promise~Object~
+  +consultar(): Promise~Array~
+  +consultarDetalle(id: String): Promise~Object~
+  +descargarPreorden(id: String, numero: String): Promise~Blob~
+  +aprobar(id: String): Promise~Object~
+  +rechazar(id: String): Promise~Object~
+  +eliminar(id: String): Promise~void~
+}
+
+class CarritoServicioJS {
+  <<Service>>
+  +consultar(): Promise~Object~
+  +agregarItem(idMueble: String, cantidad: Number): Promise~Object~
+  +eliminarItem(idMueble: String): Promise~Object~
+  +actualizarContador(conteo: Number): void
+}
+
+class CuentaServicioJS {
+  <<Service>>
+  +ingresar(credenciales: Object): Promise~Object~
+  +registrar(datos: Object): Promise~Object~
+  +modificarMisDatos(datos: Object): Promise~Object~
+  +listarCuentas(): Promise~Array~
+  +cambiarRol(idCuenta: String, nuevoRol: String): Promise~Object~
+  +extraerMensajeError(error: Object): String
+}
+
+class SesionJS {
+  <<State>>
+  +token: ref~String~
+  +usuario: ref~Object~
+  +estaAutenticado: computed~Boolean~
+  +esAdmin: computed~Boolean~
+  +esGestor: computed~Boolean~
+  +esCliente: computed~Boolean~
+  +rolActual: computed~String~
+  +nombreCompleto: computed~String~
+  +obtenerToken(): String
+  +iniciarSesion(respuestaIngreso: Object): void
+  +actualizarDatos(datosActualizados: Object): void
+  +cerrarSesion(): void
+}
+
+class CarritoEstadoJS {
+  <<State>>
+  +items: ref~Array~
+  +totalUsd: ref~Number~
+  +totalBs: ref~Number~
+  +cargando: ref~Boolean~
+  +conteoUnidades: computed~Number~
+  +sincronizarConRespuesta(carritoRespuesta: Object): void
+  +cargarCarrito(): Promise~void~
+  +vaciar(): void
+}
+
+%% ======================================================================
+%% BACKEND: CONTROLADORES REST (controlador/)
+%% ======================================================================
+class MuebleControlador {
+  <<Controller>>
+  -muebleServicio: MuebleServicio
+  +registrar(solicitud: MuebleSolicitud): ResponseEntity~MuebleRespuesta~
+  +consultar(usuario: UsuarioAutenticado, busqueda: String, categoria: String): List~MuebleRespuesta~
+  +categorias(): List~String~
+  +consultarDetalle(usuario: UsuarioAutenticado, id: String): MuebleRespuesta
+}
+
+class PedidoControlador {
+  <<Controller>>
+  -pedidoServicio: PedidoServicio
+  +registrar(usuario: UsuarioAutenticado, solicitud: RegistrarPedidoSolicitud): ResponseEntity~PedidoRespuesta~
+  +consultar(usuario: UsuarioAutenticado): List~PedidoRespuesta~
+  +consultarDetalle(usuario: UsuarioAutenticado, id: String): PedidoRespuesta
+  +aprobar(id: String): PedidoRespuesta
+  +rechazar(id: String): PedidoRespuesta
+  +eliminar(usuario: UsuarioAutenticado, id: String): ResponseEntity~Void~
+  +descargarPreorden(usuario: UsuarioAutenticado, id: String): ResponseEntity~byte[]~
+}
+
+class CarritoControlador {
+  <<Controller>>
+  -carritoServicio: CarritoServicio
+  +consultar(usuario: UsuarioAutenticado): CarritoRespuesta
+  +agregarItem(usuario: UsuarioAutenticado, solicitud: AgregarItemCarritoSolicitud): ResponseEntity~CarritoRespuesta~
+  +eliminarItem(usuario: UsuarioAutenticado, idMueble: String): CarritoRespuesta
+}
+
+class CuentaControlador {
+  <<Controller>>
+  -cuentaServicio: CuentaServicio
+  +ingresar(solicitud: IngresoSolicitud): IngresoRespuesta
+  +registrar(solicitud: RegistroSolicitud): ResponseEntity~CuentaRespuesta~
+  +modificarMisDatos(usuario: UsuarioAutenticado, solicitud: ModificacionCuentaSolicitud): CuentaRespuesta
+  +listar(): List~CuentaRespuesta~
+  +cambiarRol(admin: UsuarioAutenticado, id: String, solicitud: CambioRolSolicitud): CuentaRespuesta
+}
+
+class ManejadorGlobalExcepciones {
+  <<ControllerAdvice>>
+  +manejarNegocio(e: ExcepcionNegocio): ResponseEntity~RespuestaError~
+  +manejarValidacion(e: MethodArgumentNotValidException): ResponseEntity~RespuestaError~
+  +manejarCuerpoInvalido(e: HttpMessageNotReadableException): ResponseEntity~RespuestaError~
+  +manejarAlmacenamiento(e: ExcepcionAlmacenamiento): ResponseEntity~RespuestaError~
+}
+
+%% ======================================================================
+%% BACKEND: SERVICIOS DE NEGOCIO (servicio/)
+%% ======================================================================
+class MuebleServicio {
+  <<Service>>
+  -muebleRepositorio: MuebleRepositorio
+  -conversionMoneda: ConversionMonedaServicio
+  +registrar(solicitud: MuebleSolicitud): MuebleRespuesta
+  +consultar(busqueda: String, categoria: String, verUnidades: boolean): List~MuebleRespuesta~
+  +consultarDetalle(id: String, verUnidades: boolean): MuebleRespuesta
+  +listarCategorias(): List~String~
+  -aRespuesta(mueble: Mueble, verUnidades: boolean): MuebleRespuesta
+}
+
+class PedidoServicio {
+  <<Service>>
+  -pedidoRepositorio: PedidoRepositorio
+  -carritoRepositorio: CarritoRepositorio
+  -muebleRepositorio: MuebleRepositorio
+  -conversionMoneda: ConversionMonedaServicio
+  -preordenPdf: PreordenPdfServicio
+  +registrar(idUsuario: String, solicitud: RegistrarPedidoSolicitud): PedidoRespuesta
+  +consultar(idUsuario: String, rol: Rol): List~PedidoRespuesta~
+  +consultarDetalle(idUsuario: String, rol: Rol, idPedido: String): PedidoRespuesta
+  +aprobar(idPedido: String): PedidoRespuesta
+  +rechazar(idPedido: String): PedidoRespuesta
+  +eliminar(idUsuario: String, rol: Rol, idPedido: String): void
+  +generarPreorden(idUsuario: String, idPedido: String): Preorden
+}
+
+class CarritoServicio {
+  <<Service>>
+  -carritoRepositorio: CarritoRepositorio
+  -muebleRepositorio: MuebleRepositorio
+  -conversionMoneda: ConversionMonedaServicio
+  +consultar(idUsuario: String): CarritoRespuesta
+  +agregarItem(idUsuario: String, solicitud: AgregarItemCarritoSolicitud): CarritoRespuesta
+  +eliminarItem(idUsuario: String, idMueble: String): CarritoRespuesta
+}
+
+class CuentaServicio {
+  <<Service>>
+  -usuarioRepositorio: UsuarioRepositorio
+  -codificador: PasswordEncoder
+  -servicioJwt: ServicioJwt
+  -hashFicticio: String
+  +crearCuenta(solicitud: RegistroSolicitud): CuentaRespuesta
+  +modificarMisDatos(idUsuario: String, solicitud: ModificacionCuentaSolicitud): CuentaRespuesta
+  +listarCuentas(): List~CuentaRespuesta~
+  +cambiarRol(idAdminActual: String, idObjetivo: String, nuevoRol: Rol): CuentaRespuesta
+  +ingresar(solicitud: IngresoSolicitud): IngresoRespuesta
+}
+
+class PreordenPdfServicio {
+  <<Service>>
+  +generar(pedido: Pedido): byte[]
+}
+
+class ConversionMonedaServicio {
+  <<Service>>
+  -tasaBcv: BigDecimal
+  +usdABolivares(montoUsd: BigDecimal): BigDecimal
+  +usdABolivares(montoUsd: BigDecimal, tasa: BigDecimal): BigDecimal
+  +getTasaBcv(): BigDecimal
+}
+
+class SemillaServicio {
+  <<Service>>
+  -usuarioRepositorio: UsuarioRepositorio
+  -muebleRepositorio: MuebleRepositorio
+  -codificador: PasswordEncoder
+  +run(argumentos: ApplicationArguments): void
+  -sembrarUsuarios(): boolean
+  -sembrarMuebles(sistemaNuevo: boolean): void
+}
+
+%% ======================================================================
+%% BACKEND: SEGURIDAD (seguridad/, configuracion/)
+%% ======================================================================
+class ConfiguracionSeguridad {
+  <<Security>>
+  +cadenaDeFiltros(http: HttpSecurity, filtroJwt: FiltroAutenticacionJwt): SecurityFilterChain
+  +codificadorDeClaves(): PasswordEncoder
+  +corsConfigurationSource(origenPermitido: String): CorsConfigurationSource
+}
+
+class FiltroAutenticacionJwt {
+  <<Security>>
+  -servicioJwt: ServicioJwt
+  -usuarioRepositorio: UsuarioRepositorio
+  #doFilterInternal(peticion: HttpServletRequest, respuesta: HttpServletResponse, cadena: FilterChain): void
+}
+
+class ServicioJwt {
+  <<Security>>
+  -clave: SecretKey
+  -duracion: Duration
+  +generarToken(usuario: Usuario): String
+  +validarYObtenerIdUsuario(token: String): Optional~String~
+}
+
+class UsuarioAutenticado {
+  <<Security>>
+  +id: String
+  +correo: String
+  +rol: Rol
+}
+
+%% ======================================================================
+%% BACKEND: REPOSITORIOS (repositorio/)
+%% ======================================================================
+class MuebleRepositorio {
+  <<Repository>>
+  -archivos: ServicioArchivoJson
+  +listar(): List~Mueble~
+  +buscarPorId(id: String): Optional~Mueble~
+  +guardarTodos(nuevos: List~Mueble~): void
+  +modificar(operacion: Function~List~Mueble~, R~): R
+  +agregarConCodigoNuevo(fabrica: Function~String, Mueble~): Mueble
+}
+
+class PedidoRepositorio {
+  <<Repository>>
+  -archivos: ServicioArchivoJson
+  +buscarPorId(id: String): Optional~Pedido~
+  +listar(): List~Pedido~
+  +actualizar(id: String, cambio: UnaryOperator~Pedido~): Optional~Pedido~
+  +agregarConNumeroNuevo(fabrica: Function~String, Pedido~): Pedido
+  +eliminar(id: String, validar: Consumer~Pedido~): Optional~Pedido~
+  +eliminarPorId(id: String): void
+}
+
+class CarritoRepositorio {
+  <<Repository>>
+  -archivos: ServicioArchivoJson
+  +buscarPorUsuario(idUsuario: String): Optional~Carrito~
+  +agregarItemSiNoExiste(idUsuario: String, nuevoItem: ItemCarrito): ResultadoAgregar
+  +eliminarItem(idUsuario: String, idMueble: String): Optional~Carrito~
+  +procesarItemsYVaciar(idUsuario: String, procesar: Function): R
+}
+
+class UsuarioRepositorio {
+  <<Repository>>
+  -archivos: ServicioArchivoJson
+  +listar(): List~Usuario~
+  +buscarPorId(id: String): Optional~Usuario~
+  +buscarPorCorreo(correo: String): Optional~Usuario~
+  +agregarSiCorreoNoExiste(nuevo: Usuario): boolean
+  +guardarTodos(nuevos: List~Usuario~): void
+  +actualizarDatosPersonales(id: String, nom: String, ape: String, cor: String, tel: String, dir: String): ResultadoActualizacion
+  +actualizarRol(id: String, nuevoRol: Rol): Optional~Usuario~
+}
+
+%% ======================================================================
+%% BACKEND: UTILIDADES (util/)
+%% ======================================================================
+class ServicioArchivoJson {
+  <<Utility>>
+  -mapeador: JsonMapper
+  -directorioDatos: Path
+  -candados: Map~String, ReentrantReadWriteLock~
+  +inicializar(): void
+  +leerLista(nombreArchivo: String, tipo: Class~T~): List~T~
+  +escribirLista(nombreArchivo: String, lista: List~T~): void
+  +modificarLista(nombreArchivo: String, tipo: Class~T~, operacion: Function): R
+  +asegurarArchivo(nombreArchivo: String): void
+  +fueCreadoEnEsteArranque(nombreArchivo: String): boolean
+}
+
+class DeserializadorCantidadEntera {
+  <<Utility>>
+  -MENSAJE_FORMATO: String
+  +deserialize(parser: JsonParser, contexto: DeserializationContext): Integer
+}
+
+%% ======================================================================
+%% BACKEND: MODELO DE DOMINIO Y RECORDS (modelo/)
+%% ======================================================================
+class Mueble {
+  <<Record>>
+  +id: String
+  +codigo: String
+  +nombre: String
+  +categoria: String
+  +descripcion: String
+  +dimensiones: Dimensiones
+  +material: String
+  +urlFoto: String
+  +precioUsd: BigDecimal
+  +unidades: Integer
+}
+
+class Dimensiones {
+  <<Record>>
+  +ancho: BigDecimal
+  +alto: BigDecimal
+  +profundidad: BigDecimal
+}
+
+class Usuario {
+  <<Record>>
+  +id: String
+  +nombre: String
+  +apellido: String
+  +correo: String
+  +claveHash: String
+  +telefono: String
+  +direccion: String
+  +rol: Rol
+  +fechaCreacion: Instant
+}
+
+class Pedido {
+  <<Record>>
+  +id: String
+  +numero: String
+  +idUsuario: String
+  +items: List~ItemPedido~
+  +tasaBcv: BigDecimal
+  +totalUsd: BigDecimal
+  +totalBs: BigDecimal
+  +entrega: DatosEntrega
+  +estado: EstadoPedido
+  +timestamp: Instant
+}
+
+class ItemPedido {
+  <<Record>>
+  +idMueble: String
+  +codigo: String
+  +nombre: String
+  +cantidad: int
+  +precioUnitarioUsd: BigDecimal
+  +precioUnitarioBs: BigDecimal
+  +subtotalUsd: BigDecimal
+  +subtotalBs: BigDecimal
+}
+
+class DatosEntrega {
+  <<Record>>
+  +nombre: String
+  +apellido: String
+  +telefono: String
+  +direccion: String
+}
+
+class Carrito {
+  <<Record>>
+  +idUsuario: String
+  +items: List~ItemCarrito~
+  +fechaActualizacion: Instant
+}
+
+class ItemCarrito {
+  <<Record>>
+  +idMueble: String
+  +cantidad: Integer
+  +fechaAgregado: Instant
+}
+
+class Rol {
+  <<Enum>>
+  ADMIN
+  GESTOR
+  CLIENTE
+}
+
+class EstadoPedido {
+  <<Enum>>
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
+%% ======================================================================
+%% BACKEND: DTOs (dto/)
+%% ======================================================================
+class MuebleSolicitud {
+  <<DTO>>
+  +nombre: String
+  +categoria: String
+  +descripcion: String
+  +dimensiones: DimensionesSolicitud
+  +material: String
+  +urlFoto: String
+  +precioUsd: BigDecimal
+  +unidades: Integer
+}
+
+class MuebleRespuesta {
+  <<DTO>>
+  +id: String
+  +codigo: String
+  +nombre: String
+  +categoria: String
+  +descripcion: String
+  +dimensiones: Dimensiones
+  +material: String
+  +urlFoto: String
+  +precioUsd: BigDecimal
+  +precioBs: BigDecimal
+  +disponible: boolean
+  +unidades: Integer
+}
+
+class RegistrarPedidoSolicitud {
+  <<DTO>>
+  +nombre: String
+  +apellido: String
+  +telefono: String
+  +direccion: String
+}
+
+class PedidoRespuesta {
+  <<DTO>>
+  +id: String
+  +numero: String
+  +estado: EstadoPedido
+  +timestamp: Instant
+  +items: List~ItemPedido~
+  +tasaBcv: BigDecimal
+  +totalUsd: BigDecimal
+  +totalBs: BigDecimal
+  +entrega: DatosEntrega
+  +enlaceWhatsapp: String
+}
+
+class AgregarItemCarritoSolicitud {
+  <<DTO>>
+  +idMueble: String
+  +cantidad: Integer
+}
+
+class CarritoRespuesta {
+  <<DTO>>
+  +items: List~ItemCarritoRespuesta~
+  +cantidadItems: int
+  +totalUsd: BigDecimal
+  +totalBs: BigDecimal
+}
+
+class ItemCarritoRespuesta {
+  <<DTO>>
+  +idMueble: String
+  +codigo: String
+  +nombre: String
+  +urlFoto: String
+  +precioUsd: BigDecimal
+  +precioBs: BigDecimal
+  +cantidad: int
+  +subtotalUsd: BigDecimal
+  +subtotalBs: BigDecimal
+  +disponible: boolean
+}
+
+class IngresoSolicitud {
+  <<DTO>>
+  +correo: String
+  +clave: String
+}
+
+class IngresoRespuesta {
+  <<DTO>>
+  +token: String
+  +id: String
+  +nombre: String
+  +apellido: String
+  +correo: String
+  +telefono: String
+  +direccion: String
+  +rol: Rol
+}
+
+class RegistroSolicitud {
+  <<DTO>>
+  +nombre: String
+  +apellido: String
+  +correo: String
+  +clave: String
+  +telefono: String
+  +direccion: String
+}
+
+class CuentaRespuesta {
+  <<DTO>>
+  +id: String
+  +nombre: String
+  +apellido: String
+  +correo: String
+  +telefono: String
+  +direccion: String
+  +rol: Rol
+}
+
+class ModificacionCuentaSolicitud {
+  <<DTO>>
+  +nombre: String
+  +apellido: String
+  +correo: String
+  +telefono: String
+  +direccion: String
+}
+
+class CambioRolSolicitud {
+  <<DTO>>
+  +rol: Rol
+}
+
+class RespuestaError {
+  <<DTO>>
+  +mensaje: String
+}
+
+%% ======================================================================
+%% BACKEND: EXCEPCIONES (excepcion/)
+%% ======================================================================
+class ExcepcionNegocio {
+  <<Exception>>
+  -estado: HttpStatus
+  +getEstado(): HttpStatus
+}
+
+class ExcepcionAlmacenamiento {
+  <<Exception>>
+}
+
+%% ======================================================================
+%% RELACIONES FRONTEND (App, Vistas, Componentes, Servicios, Estado)
+%% ======================================================================
+MainJS ..> AppVue : monta
+MainJS ..> EnrutadorJS : usa
+AppVue *-- BarraNavegacion : contiene
+
+EnrutadorJS ..> SesionJS : verifica autenticacion
+EnrutadorJS ..> VistaCatalogo : enruta
+EnrutadorJS ..> VistaDetalleMueble : enruta
+EnrutadorJS ..> VistaInventario : enruta
+EnrutadorJS ..> VistaCarrito : enruta
+EnrutadorJS ..> VistaMisPedidos : enruta
+EnrutadorJS ..> VistaPedidosRecibidos : enruta
+EnrutadorJS ..> VistaDetallePedido : enruta
+EnrutadorJS ..> VistaIngreso : enruta
+EnrutadorJS ..> VistaRegistro : enruta
+EnrutadorJS ..> VistaDatosPersonales : enruta
+EnrutadorJS ..> VistaGestionRoles : enruta
+EnrutadorJS ..> VistaNoAutorizado : enruta
+
+VistaCatalogo ..> MuebleServicioJS : usa
+VistaCatalogo ..> CarritoServicioJS : usa
+VistaCatalogo ..> SesionJS : consulta
+VistaCatalogo *-- TarjetaMueble : contiene
+VistaCatalogo *-- VentanaFlotante : contiene
+VistaCatalogo *-- AlertaMensaje : contiene
+
+VistaDetalleMueble ..> MuebleServicioJS : usa
+VistaDetalleMueble ..> CarritoServicioJS : usa
+VistaDetalleMueble *-- VentanaFlotante : contiene
+
+VistaInventario ..> MuebleServicioJS : usa
+VistaInventario ..> SesionJS : consulta
+
+VistaCarrito ..> CarritoServicioJS : usa
+VistaCarrito ..> PedidoServicioJS : usa
+VistaCarrito ..> CarritoEstadoJS : actualiza
+
+VistaMisPedidos ..> PedidoServicioJS : usa
+VistaMisPedidos *-- VentanaFlotante : contiene
+
+VistaPedidosRecibidos ..> PedidoServicioJS : usa
+VistaPedidosRecibidos *-- VentanaFlotante : contiene
+
+VistaDetallePedido ..> PedidoServicioJS : usa
+VistaDetallePedido *-- VentanaFlotante : contiene
+
+VistaIngreso ..> CuentaServicioJS : usa
+VistaIngreso ..> SesionJS : actualiza
+
+VistaRegistro ..> CuentaServicioJS : usa
+
+VistaDatosPersonales ..> CuentaServicioJS : usa
+VistaDatosPersonales ..> SesionJS : consulta
+
+VistaGestionRoles ..> CuentaServicioJS : usa
+VistaGestionRoles ..> SesionJS : consulta
+
+BarraNavegacion ..> SesionJS : consulta
+BarraNavegacion ..> CarritoEstadoJS : consulta
+
+MuebleServicioJS --> ApiJS : usa
+PedidoServicioJS --> ApiJS : usa
+CarritoServicioJS --> ApiJS : usa
+CuentaServicioJS --> ApiJS : usa
+
+%% ======================================================================
+%% COMUNICACIÓN FRONTEND -> BACKEND (HTTP REST)
+%% ======================================================================
+MuebleServicioJS ..> MuebleControlador : "HTTP GET /api/muebles<br/>HTTP POST /api/muebles"
+PedidoServicioJS ..> PedidoControlador : "HTTP POST /api/pedidos<br/>HTTP GET /api/pedidos<br/>HTTP PUT /api/pedidos/{id}"
+CarritoServicioJS ..> CarritoControlador : "HTTP GET /api/carrito<br/>HTTP POST /api/carrito/items"
+CuentaServicioJS ..> CuentaControlador : "HTTP POST /api/cuentas/ingresar<br/>HTTP POST /api/cuentas/registro<br/>HTTP PUT /api/cuentas/yo"
+
+%% ======================================================================
+%% RELACIONES BACKEND (Controladores -> Servicios -> Repositorios)
+%% ======================================================================
+MuebleControlador --> MuebleServicio : inyecta
+PedidoControlador --> PedidoServicio : inyecta
+CarritoControlador --> CarritoServicio : inyecta
+CuentaControlador --> CuentaServicio : inyecta
+
+MuebleServicio --> MuebleRepositorio : inyecta
+MuebleServicio --> ConversionMonedaServicio : inyecta
+
+PedidoServicio --> PedidoRepositorio : inyecta
+PedidoServicio --> CarritoRepositorio : inyecta
+PedidoServicio --> MuebleRepositorio : inyecta
+PedidoServicio --> ConversionMonedaServicio : inyecta
+PedidoServicio --> PreordenPdfServicio : inyecta
+
+CarritoServicio --> CarritoRepositorio : inyecta
+CarritoServicio --> MuebleRepositorio : inyecta
+CarritoServicio --> ConversionMonedaServicio : inyecta
+
+CuentaServicio --> UsuarioRepositorio : inyecta
+CuentaServicio --> ServicioJwt : inyecta
+
+SemillaServicio --> UsuarioRepositorio : inyecta
+SemillaServicio --> MuebleRepositorio : inyecta
+
+FiltroAutenticacionJwt --> ServicioJwt : usa
+FiltroAutenticacionJwt --> UsuarioRepositorio : usa
+ConfiguracionSeguridad ..> FiltroAutenticacionJwt : registra
+
+%% ======================================================================
+%% REPOSITORIOS -> PERSISTENCIA JSON
+%% ======================================================================
+MuebleRepositorio --> ServicioArchivoJson : usa
+PedidoRepositorio --> ServicioArchivoJson : usa
+CarritoRepositorio --> ServicioArchivoJson : usa
+UsuarioRepositorio --> ServicioArchivoJson : usa
+
+%% ======================================================================
+%% RELACIONES DE DOMINIO Y RECORDS
+%% ======================================================================
+Usuario "1" *-- "1" Rol : rol
+Usuario "1" --> "0..*" Pedido : tiene
+Usuario "1" --> "1" Carrito : posee
+
+Mueble "1" *-- "1" Dimensiones : dimensiones
+Pedido "1" *-- "1" EstadoPedido : estado
+Pedido "1" *-- "1" DatosEntrega : entrega
+Pedido "1" *-- "1..*" ItemPedido : items
+Carrito "1" *-- "0..*" ItemCarrito : items
+
+ItemPedido ..> Mueble : referencia idMueble
+ItemCarrito ..> Mueble : referencia idMueble
+
+%% ======================================================================
+%% DTOs USADOS POR CONTROLADORES Y SERVICIOS
+%% ======================================================================
+MuebleControlador ..> MuebleSolicitud : recibe
+MuebleControlador ..> MuebleRespuesta : retorna
+PedidoControlador ..> RegistrarPedidoSolicitud : recibe
+PedidoControlador ..> PedidoRespuesta : retorna
+CarritoControlador ..> AgregarItemCarritoSolicitud : recibe
+CarritoControlador ..> CarritoRespuesta : retorna
+CarritoRespuesta *-- ItemCarritoRespuesta : contiene
+AgregarItemCarritoSolicitud ..> DeserializadorCantidadEntera : deserializa
+
+CuentaControlador ..> IngresoSolicitud : recibe
+CuentaControlador ..> IngresoRespuesta : retorna
+CuentaControlador ..> RegistroSolicitud : recibe
+CuentaControlador ..> CuentaRespuesta : retorna
+CuentaControlador ..> ModificacionCuentaSolicitud : recibe
+CuentaControlador ..> CambioRolSolicitud : recibe
+
+ManejadorGlobalExcepciones ..> RespuestaError : produce
+MuebleServicio ..> ExcepcionNegocio : lanza
+PedidoServicio ..> ExcepcionNegocio : lanza
+CarritoServicio ..> ExcepcionNegocio : lanza
+CuentaServicio ..> ExcepcionNegocio : lanza
+ServicioArchivoJson ..> ExcepcionAlmacenamiento : lanza
