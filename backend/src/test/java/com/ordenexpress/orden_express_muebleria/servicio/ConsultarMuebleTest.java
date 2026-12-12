@@ -3,6 +3,7 @@ package com.ordenexpress.orden_express_muebleria.servicio;
 import com.ordenexpress.orden_express_muebleria.dto.MuebleRespuesta;
 import com.ordenexpress.orden_express_muebleria.excepcion.ExcepcionNegocio;
 import com.ordenexpress.orden_express_muebleria.modelo.Mueble;
+import com.ordenexpress.orden_express_muebleria.repositorio.CarritoRepositorio;
 import com.ordenexpress.orden_express_muebleria.repositorio.MuebleRepositorio;
 import com.ordenexpress.orden_express_muebleria.util.ServicioArchivoJson;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,7 +46,7 @@ class ConsultarMuebleTest {
                         "Madera de roble",
                         "https://x/b.png", new BigDecimal("50.00"), 0)));
         ConversionMonedaServicio conversion = new ConversionMonedaServicio(new BigDecimal("40.00"));
-        muebleServicio = new MuebleServicio(muebles, conversion);
+        muebleServicio = new MuebleServicio(muebles, new CarritoRepositorio(archivos), conversion);
     }
 
     @Test
