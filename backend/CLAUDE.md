@@ -55,7 +55,7 @@ Java 25, Maven, **Spring Boot 4.1.2** (Spring Framework 7, Spring Security 7), J
 
 ## Endpoints implementados (Sprint 1)
 - `POST /api/cuentas/ingresar`, `POST /api/cuentas/registro`, `PUT /api/cuentas/yo`, `GET /api/cuentas`, `PUT /api/cuentas/{id}/rol`
-- `POST /api/muebles`, `GET /api/muebles`, `GET /api/muebles/categorias`, `GET /api/muebles/{id}`
+- `POST /api/muebles`, `GET /api/muebles`, `GET /api/muebles/categorias`, `GET /api/muebles/{id}`, `PUT /api/muebles/{id}`, `DELETE /api/muebles/{id}`
 - `POST /api/carrito/items`, `GET /api/carrito`, `DELETE /api/carrito/items/{idMueble}`
 - `POST /api/pedidos`, `GET /api/pedidos/{id}/preorden`, `GET /api/pedidos`, `GET /api/pedidos/{id}`, `PUT /api/pedidos/{id}/aprobar`, `PUT /api/pedidos/{id}/rechazar`, `DELETE /api/pedidos/{id}`
 
@@ -74,8 +74,8 @@ Java 25, Maven, **Spring Boot 4.1.2** (Spring Framework 7, Spring Security 7), J
 | `GET /api/cuentas/yo` | todos | sin cuerpo → `200` `{id, nombre, apellido, correo, telefono, direccion, rol}`. |
 
 ## Pendiente (Sprint 2)
-- [ ] Editar Mueble (`PUT /api/muebles/{id}`) — Jesús
-- [ ] Eliminar Mueble (`DELETE /api/muebles/{id}`) — Jesús
+- [x] Editar Mueble (`PUT /api/muebles/{id}`) — Jesús
+- [x] Eliminar Mueble (`DELETE /api/muebles/{id}`) — Jesús
 - [ ] Modificar Ítem Carrito (`PUT /api/carrito/items/{idMueble}`) — Guillermo
 - [ ] Editar Pedido (`PUT /api/pedidos/{id}`) — Guillermo
 - [ ] Estructura base Reseñas + Añadir Reseña (`POST /api/resenas`) — Juan

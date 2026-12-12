@@ -1,0 +1,801 @@
+{
+  "info": {
+    "name": "OrdenExpress - Modulo Muebles - Editar y Eliminar Mueble",
+    "description": "Pruebas de integracion para Editar Mueble (PUT /api/muebles/{id}) y Eliminar Mueble (DELETE /api/muebles/{id}). Ejecutar en orden con el backend en el puerto 8080 y los usuarios semilla (ADMIN y GESTOR).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "correo_cliente",
+      "value": ""
+    },
+    {
+      "key": "token_cliente",
+      "value": ""
+    },
+    {
+      "key": "token_gestor",
+      "value": ""
+    },
+    {
+      "key": "token_admin",
+      "value": ""
+    },
+    {
+      "key": "id_mueble_prueba",
+      "value": ""
+    },
+    {
+      "key": "codigo_mueble_prueba",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Registrar CLIENTE para la prueba",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set(\"correo_cliente\", \"muebles.cliente.\" + Date.now() + \"@ordenexpress.com\");"
+            ],
+            "type": "text/javascript"
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Cliente\",\n  \"apellido\": \"Prueba\",\n  \"correo\": \"{{correo_cliente}}\",\n  \"clave\": \"Cliente123*\",\n  \"telefono\": \"04121234567\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/cuentas/registro",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cuentas",
+            "registro"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. Iniciar Sesion como CLIENTE",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Token presente y rol CLIENTE\", function () {",
+              "    pm.expect(jsonData.token).to.be.a('string');",
+              "    pm.expect(jsonData.rol).to.eql('CLIENTE');",
+              "    pm.collectionVariables.set(\"token_cliente\", jsonData.token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"correo\": \"{{correo_cliente}}\",\n  \"clave\": \"Cliente123*\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/cuentas/ingresar",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cuentas",
+            "ingresar"
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. Iniciar Sesion como GESTOR",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Token presente y rol GESTOR\", function () {",
+              "    pm.expect(jsonData.token).to.be.a('string');",
+              "    pm.expect(jsonData.rol).to.eql('GESTOR');",
+              "    pm.collectionVariables.set(\"token_gestor\", jsonData.token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"correo\": \"gestor@ordenexpress.com\",\n  \"clave\": \"Gestor2026*\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/cuentas/ingresar",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cuentas",
+            "ingresar"
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. Iniciar Sesion como ADMIN",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Token presente y rol ADMIN\", function () {",
+              "    pm.expect(jsonData.token).to.be.a('string');",
+              "    pm.expect(jsonData.rol).to.eql('ADMIN');",
+              "    pm.collectionVariables.set(\"token_admin\", jsonData.token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"correo\": \"admin@ordenexpress.com\",\n  \"clave\": \"Admin2026*\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/cuentas/ingresar",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cuentas",
+            "ingresar"
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Registrar Mueble temporal para pruebas (ADMIN)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Guarda id y codigo del mueble temporal\", function () {",
+              "    pm.expect(jsonData.id).to.be.a('string');",
+              "    pm.expect(jsonData.codigo).to.match(/^M-\\d{3,}$/);",
+              "    pm.collectionVariables.set(\"id_mueble_prueba\", jsonData.id);",
+              "    pm.collectionVariables.set(\"codigo_mueble_prueba\", jsonData.codigo);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Butaca Temporal\",\n  \"categoria\": \"Sala\",\n  \"descripcion\": \"Mueble temporal creado para probar Editar y Eliminar Mueble.\",\n  \"dimensiones\": {\n    \"ancho\": 70.0,\n    \"alto\": 80.0,\n    \"profundidad\": 75.0\n  },\n  \"material\": \"Madera de pino y tela\",\n  \"urlFoto\": \"https://placehold.co/600x400/png\",\n  \"precioUsd\": 150.00,\n  \"unidades\": 6\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles"
+          ]
+        }
+      }
+    },
+    {
+      "name": "6. Editar Mueble como ADMIN (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Conserva id y codigo y actualiza campos\", function () {",
+              "    pm.expect(jsonData.id).to.eql(pm.collectionVariables.get(\"id_mueble_prueba\"));",
+              "    pm.expect(jsonData.codigo).to.eql(pm.collectionVariables.get(\"codigo_mueble_prueba\"));",
+              "    pm.expect(jsonData.nombre).to.eql(\"Butaca Nogal Editada\");",
+              "    pm.expect(jsonData.precioUsd).to.eql(195.5);",
+              "    pm.expect(jsonData.precioBs).to.be.above(0);",
+              "    pm.expect(jsonData.unidades).to.eql(4);",
+              "    pm.expect(jsonData.disponible).to.eql(true);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Butaca Nogal Editada\",\n  \"categoria\": \"Sala\",\n  \"descripcion\": \"Butaca renovada con estructura en madera de nogal.\",\n  \"dimensiones\": {\n    \"ancho\": 72.5,\n    \"alto\": 82.0,\n    \"profundidad\": 76.0\n  },\n  \"material\": \"Madera de nogal y lino\",\n  \"urlFoto\": \"https://placehold.co/600x400/5D4037/FFFFFF/png\",\n  \"precioUsd\": 195.50,\n  \"unidades\": 4\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles/{{id_mueble_prueba}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles",
+            "{{id_mueble_prueba}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "7. Editar Mueble como GESTOR (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"GESTOR actualiza stock y precio\", function () {",
+              "    pm.expect(jsonData.codigo).to.eql(pm.collectionVariables.get(\"codigo_mueble_prueba\"));",
+              "    pm.expect(jsonData.precioUsd).to.eql(210);",
+              "    pm.expect(jsonData.unidades).to.eql(8);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_gestor}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Butaca Nogal Editada\",\n  \"categoria\": \"Sala\",\n  \"descripcion\": \"Butaca actualizada por el gestor de ventas.\",\n  \"dimensiones\": {\n    \"ancho\": 72.5,\n    \"alto\": 82.0,\n    \"profundidad\": 76.0\n  },\n  \"material\": \"Madera de nogal y lino\",\n  \"urlFoto\": \"https://placehold.co/600x400/5D4037/FFFFFF/png\",\n  \"precioUsd\": 210.00,\n  \"unidades\": 8\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles/{{id_mueble_prueba}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles",
+            "{{id_mueble_prueba}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "8. Editar Mueble como CLIENTE (Debe rechazar 403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 403 Forbidden\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Mensaje de error en espanol\", function () {",
+              "    pm.expect(jsonData.mensaje).to.include(\"No tienes permisos\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_cliente}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Intento Cliente\",\n  \"categoria\": \"Sala\",\n  \"descripcion\": \"El cliente no debe poder editar muebles.\",\n  \"dimensiones\": {\n    \"ancho\": 70.0,\n    \"alto\": 80.0,\n    \"profundidad\": 75.0\n  },\n  \"material\": \"Pino\",\n  \"urlFoto\": \"https://placehold.co/600x400/png\",\n  \"precioUsd\": 100.00,\n  \"unidades\": 2\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles/{{id_mueble_prueba}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles",
+            "{{id_mueble_prueba}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "9. Editar Mueble con precio invalido (Debe rechazar 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Mensaje de validacion en espanol\", function () {",
+              "    pm.expect(jsonData.mensaje).to.be.a('string').and.not.be.empty;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Butaca Invalida\",\n  \"categoria\": \"Sala\",\n  \"descripcion\": \"Precio en cero debe fallar validacion.\",\n  \"dimensiones\": {\n    \"ancho\": 70.0,\n    \"alto\": 80.0,\n    \"profundidad\": 75.0\n  },\n  \"material\": \"Nogal\",\n  \"urlFoto\": \"https://placehold.co/600x400/png\",\n  \"precioUsd\": 0.00,\n  \"unidades\": 3\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles/{{id_mueble_prueba}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles",
+            "{{id_mueble_prueba}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "10. Editar Mueble inexistente (Debe responder 404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Mensaje de error en espanol\", function () {",
+              "    pm.expect(jsonData.mensaje).to.eql(\"El mueble no existe.\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Mueble Inexistente\",\n  \"categoria\": \"Sala\",\n  \"descripcion\": \"No debe encontrarse en muebles.json.\",\n  \"dimensiones\": {\n    \"ancho\": 70.0,\n    \"alto\": 80.0,\n    \"profundidad\": 75.0\n  },\n  \"material\": \"Nogal\",\n  \"urlFoto\": \"https://placehold.co/600x400/png\",\n  \"precioUsd\": 100.00,\n  \"unidades\": 1\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles/id-que-no-existe",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles",
+            "id-que-no-existe"
+          ]
+        }
+      }
+    },
+    {
+      "name": "11. Agregar mueble temporal al carrito del CLIENTE",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Mueble presente en el carrito antes de eliminar\", function () {",
+              "    var encontrado = jsonData.items.some(function(i) { return i.idMueble === pm.collectionVariables.get(\"id_mueble_prueba\"); });",
+              "    pm.expect(encontrado).to.eql(true);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_cliente}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idMueble\": \"{{id_mueble_prueba}}\",\n  \"cantidad\": 2\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/carrito/items",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "carrito",
+            "items"
+          ]
+        }
+      }
+    },
+    {
+      "name": "12. Eliminar Mueble como CLIENTE (Debe rechazar 403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 403 Forbidden\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_cliente}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles/{{id_mueble_prueba}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles",
+            "{{id_mueble_prueba}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "13. Eliminar Mueble como GESTOR (Debe rechazar 403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 403 Forbidden\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_gestor}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles/{{id_mueble_prueba}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles",
+            "{{id_mueble_prueba}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "14. Eliminar Mueble como ADMIN (204 No Content)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 204 No Content\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_admin}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles/{{id_mueble_prueba}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles",
+            "{{id_mueble_prueba}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "15. Consultar Detalle del Mueble eliminado (Debe responder 404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Mensaje de error en espanol\", function () {",
+              "    pm.expect(jsonData.mensaje).to.eql(\"El mueble no existe.\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_admin}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles/{{id_mueble_prueba}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles",
+            "{{id_mueble_prueba}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "16. Verificar limpieza de item huerfano en Carrito del CLIENTE",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"El mueble eliminado fue limpiado del carrito\", function () {",
+              "    var encontrado = jsonData.items.some(function(i) { return i.idMueble === pm.collectionVariables.get(\"id_mueble_prueba\"); });",
+              "    pm.expect(encontrado).to.eql(false);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_cliente}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/carrito",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "carrito"
+          ]
+        }
+      }
+    },
+    {
+      "name": "17. Eliminar Mueble inexistente como ADMIN (Debe responder 404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Mensaje de error en espanol\", function () {",
+              "    pm.expect(jsonData.mensaje).to.eql(\"El mueble no existe.\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_admin}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/muebles/{{id_mueble_prueba}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "muebles",
+            "{{id_mueble_prueba}}"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -2,9 +2,13 @@ package com.ordenexpress.orden_express_muebleria.servicio;
 
 import com.ordenexpress.orden_express_muebleria.dto.MuebleRespuesta;
 import com.ordenexpress.orden_express_muebleria.dto.MuebleSolicitud;
+import com.ordenexpress.orden_express_muebleria.excepcion.ExcepcionAlmacenamiento;
 import com.ordenexpress.orden_express_muebleria.excepcion.ExcepcionNegocio;
 import com.ordenexpress.orden_express_muebleria.modelo.Mueble;
+import com.ordenexpress.orden_express_muebleria.repositorio.CarritoRepositorio;
 import com.ordenexpress.orden_express_muebleria.repositorio.MuebleRepositorio;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -17,17 +21,22 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/** Lógica de la épica Gestionar Mueble: Registrar Mueble y Consultar Mueble. */
+/** Lógica de la épica Gestionar Mueble: Registrar, Consultar, Editar y Eliminar Mueble. */
 @Service
 public class MuebleServicio {
 
+    private static final Logger registro = LoggerFactory.getLogger(MuebleServicio.class);
     private static final int MAXIMO_BUSQUEDA = 100;
 
     private final MuebleRepositorio muebleRepositorio;
+    private final CarritoRepositorio carritoRepositorio;
     private final ConversionMonedaServicio conversionMoneda;
 
-    public MuebleServicio(MuebleRepositorio muebleRepositorio, ConversionMonedaServicio conversionMoneda) {
+    public MuebleServicio(MuebleRepositorio muebleRepositorio,
+                          CarritoRepositorio carritoRepositorio,
+                          ConversionMonedaServicio conversionMoneda) {
         this.muebleRepositorio = muebleRepositorio;
+        this.carritoRepositorio = carritoRepositorio;
         this.conversionMoneda = conversionMoneda;
     }
 
@@ -45,23 +54,91 @@ public class MuebleServicio {
      *  4. Responde con el mueble guardado y su precio en bolívares calculado con la tasa BCV.
      */
     public MuebleRespuesta registrar(MuebleSolicitud solicitud) {
-        var medidas = solicitud.dimensiones();
-        var dimensiones = new Mueble.Dimensiones(medidas.ancho(), medidas.alto(), medidas.profundidad());
-
-        Mueble guardado = muebleRepositorio.agregarConCodigoNuevo(codigo -> new Mueble(
-                UUID.randomUUID().toString(),
-                codigo,
-                solicitud.nombre().trim(),
-                solicitud.categoria().trim(),
-                solicitud.descripcion().trim(),
-                dimensiones,
-                solicitud.material().trim(),
-                solicitud.urlFoto().trim(),
-                solicitud.precioUsd().setScale(2, RoundingMode.HALF_UP),
-                solicitud.unidades()));
+        Mueble guardado = muebleRepositorio.agregarConCodigoNuevo(
+                codigo -> construirMueble(UUID.randomUUID().toString(), codigo, solicitud));
 
         // Quien registra es ADMIN o GESTOR: puede ver las unidades.
         return aRespuesta(guardado, true);
+    }
+
+    // ------------------------------------------------------------------
+    // Editar Mueble
+    // ------------------------------------------------------------------
+
+    /**
+     * Historia: EDITAR MUEBLE (ADMIN, GESTOR).
+     * Algoritmo:
+     *  1. Valida que venga el id del mueble (si es nulo o en blanco → 404).
+     *  2. Bajo el candado de muebles.json busca el mueble por su id; si no existe → 404.
+     *  3. Conserva inmutables el id y el código (M-001...) y reemplaza los campos editables
+     *     limpiando espacios sobrantes y dejando precioUsd con 2 decimales (HALF_UP).
+     *  4. No toca pedidos.json: los precios congelados de pedidos ya registrados se mantienen.
+     *  5. Responde con el mueble actualizado, sus bolívares recalculados y unidades visibles.
+     */
+    public MuebleRespuesta editar(String id, MuebleSolicitud solicitud) {
+        if (id == null || id.isBlank()) {
+            throw new ExcepcionNegocio(HttpStatus.NOT_FOUND, "El mueble no existe.");
+        }
+        if (solicitud == null) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, "Los datos del mueble son obligatorios.");
+        }
+        String idMueble = id.trim();
+
+        Mueble actualizado = muebleRepositorio.modificar(lista -> {
+            for (int i = 0; i < lista.size(); i++) {
+                Mueble existente = lista.get(i);
+                if (idMueble.equals(existente.id())) {
+                    Mueble editado = construirMueble(existente.id(), existente.codigo(), solicitud);
+                    lista.set(i, editado);
+                    return editado;
+                }
+            }
+            throw new ExcepcionNegocio(HttpStatus.NOT_FOUND, "El mueble no existe.");
+        });
+
+        return aRespuesta(actualizado, true);
+    }
+
+    // ------------------------------------------------------------------
+    // Eliminar Mueble
+    // ------------------------------------------------------------------
+
+    /**
+     * Historia: ELIMINAR MUEBLE (solo ADMIN; el permiso lo exige @PreAuthorize en el controlador).
+     * Algoritmo (toca DOS archivos, por eso el orden y la compensación):
+     *  1. Valida que venga el id del mueble (si es nulo o en blanco → 404).
+     *  2. Bajo el candado de muebles.json busca el mueble y lo elimina; si no existe → 404.
+     *  3. Bajo el candado de carritos.json limpia cualquier ítem huérfano con ese idMueble.
+     *  4. Compensación: si falla el paso 3 (ExcepcionAlmacenamiento), restaura el mueble en
+     *     muebles.json y relanza la excepción para mantener consistencia entre archivos.
+     *  5. No modifica pedidos.json: el historial de pedidos registrados queda intacto.
+     */
+    public void eliminar(String id) {
+        if (id == null || id.isBlank()) {
+            throw new ExcepcionNegocio(HttpStatus.NOT_FOUND, "El mueble no existe.");
+        }
+        String idMueble = id.trim();
+
+        record EliminacionMueble(Mueble mueble, int indice) {
+        }
+
+        EliminacionMueble eliminado = muebleRepositorio.modificar(lista -> {
+            for (int i = 0; i < lista.size(); i++) {
+                if (idMueble.equals(lista.get(i).id())) {
+                    return new EliminacionMueble(lista.remove(i), i);
+                }
+            }
+            throw new ExcepcionNegocio(HttpStatus.NOT_FOUND, "El mueble no existe.");
+        });
+
+        try {
+            carritoRepositorio.eliminarMuebleDeCarritos(idMueble);
+        } catch (ExcepcionAlmacenamiento e) {
+            compensarEliminacion(eliminado.mueble(), eliminado.indice());
+            throw e;
+        }
+
+        registro.info("Mueble {} ({}) eliminado del catálogo.", eliminado.mueble().codigo(), eliminado.mueble().id());
     }
 
     // ------------------------------------------------------------------
@@ -126,6 +203,39 @@ public class MuebleServicio {
     // ------------------------------------------------------------------
     // Utilidades
     // ------------------------------------------------------------------
+
+    private static Mueble construirMueble(String id, String codigo, MuebleSolicitud solicitud) {
+        var medidas = solicitud.dimensiones();
+        var dimensiones = new Mueble.Dimensiones(medidas.ancho(), medidas.alto(), medidas.profundidad());
+        return new Mueble(
+                id,
+                codigo,
+                solicitud.nombre().trim(),
+                solicitud.categoria().trim(),
+                solicitud.descripcion().trim(),
+                dimensiones,
+                solicitud.material().trim(),
+                solicitud.urlFoto().trim(),
+                solicitud.precioUsd().setScale(2, RoundingMode.HALF_UP),
+                solicitud.unidades());
+    }
+
+    private void compensarEliminacion(Mueble mueble, int indice) {
+        try {
+            muebleRepositorio.modificar(lista -> {
+                boolean yaExiste = lista.stream().anyMatch(m -> mueble.id().equals(m.id()));
+                if (!yaExiste) {
+                    int posicion = Math.min(indice, lista.size());
+                    lista.add(posicion, mueble);
+                }
+                return null;
+            });
+            registro.warn("Se restauró el mueble {} porque falló la limpieza de carritos.", mueble.codigo());
+        } catch (ExcepcionAlmacenamiento e) {
+            registro.error("No se pudo restaurar el mueble {} tras fallar la limpieza de carritos.",
+                    mueble.codigo(), e);
+        }
+    }
 
     private static boolean coincide(Mueble mueble, List<String> terminos) {
         if (terminos.isEmpty()) {

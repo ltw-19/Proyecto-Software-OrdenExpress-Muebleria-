@@ -150,6 +150,41 @@ public class CarritoRepositorio {
         });
     }
 
+    /**
+     * Quita cualquier ítem asociado a {@code idMueble} de todos los carritos guardados en carritos.json.
+     * Lo usa "Eliminar Mueble" para no dejar referencias huérfanas tras borrar un mueble del catálogo.
+     *
+     * Todo ocurre bajo el candado de carritos.json y solo actualiza los carritos que realmente
+     * contenían ese mueble (o tenían ítems null dañados).
+     */
+    public void eliminarMuebleDeCarritos(String idMueble) {
+        archivos.modificarLista(ARCHIVO, Carrito.class, lista -> {
+            for (int i = 0; i < lista.size(); i++) {
+                Carrito carrito = lista.get(i);
+                if (carrito == null || carrito.items() == null) {
+                    continue;
+                }
+                List<Carrito.ItemCarrito> restantes = new ArrayList<>();
+                boolean modificado = false;
+                for (Carrito.ItemCarrito item : carrito.items()) {
+                    if (item == null || item.idMueble() == null) {
+                        modificado = true;
+                        continue;
+                    }
+                    if (item.idMueble().equals(idMueble)) {
+                        modificado = true;
+                    } else {
+                        restantes.add(item);
+                    }
+                }
+                if (modificado) {
+                    lista.set(i, new Carrito(carrito.idUsuario(), restantes, Instant.now()));
+                }
+            }
+            return null;
+        });
+    }
+
     private static int posicionDe(List<Carrito> lista, String idUsuario) {
         for (int i = 0; i < lista.size(); i++) {
             if (idUsuario.equals(lista.get(i).idUsuario())) {
