@@ -118,8 +118,8 @@ function salir() {
               </router-link>
             </li>
 
-            <!-- ADMIN y CLIENTE: Datos Personales (GESTOR NO LA VE según reglas) -->
-            <li v-if="sesion.esAdmin.value || sesion.esCliente.value">
+            <!-- Todos los roles: Mi cuenta (Sprint 2: el GESTOR la ve en solo lectura y cambia su contraseña) -->
+            <li>
               <router-link to="/perfil" class="enlace-nav" @click="cerrarMenu">
                 Mis Datos
               </router-link>

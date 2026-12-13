@@ -1,5 +1,6 @@
 package com.ordenexpress.orden_express_muebleria.servicio;
 
+import com.ordenexpress.orden_express_muebleria.dto.CambioContrasenaSolicitud;
 import com.ordenexpress.orden_express_muebleria.dto.CuentaRespuesta;
 import com.ordenexpress.orden_express_muebleria.dto.IngresoRespuesta;
 import com.ordenexpress.orden_express_muebleria.dto.IngresoSolicitud;
@@ -140,6 +141,66 @@ public class CuentaServicio {
         return usuarioRepositorio.actualizarRol(idObjetivo, nuevoRol)
                 .map(CuentaServicio::aRespuesta)
                 .orElseThrow(() -> new ExcepcionNegocio(HttpStatus.NOT_FOUND, "La cuenta no existe."));
+    }
+
+    // ------------------------------------------------------------------
+    // Consultar Cuenta (Sprint 2)
+    // ------------------------------------------------------------------
+
+    /**
+     * Historia: CONSULTAR CUENTA (ADMIN, GESTOR y CLIENTE).
+     * Algoritmo:
+     *  1. El id sale del token (UsuarioAutenticado), nunca del navegador.
+     *  2. Lee la cuenta fresca desde usuarios.json (refleja cambios de rol o datos recientes).
+     *  3. Devuelve CuentaRespuesta, que nunca incluye claveHash. Si la cuenta ya no existe, 404.
+     */
+    public CuentaRespuesta consultarCuenta(String idUsuario) {
+        return usuarioRepositorio.buscarPorId(idUsuario)
+                .map(CuentaServicio::aRespuesta)
+                .orElseThrow(() -> new ExcepcionNegocio(HttpStatus.NOT_FOUND, "La cuenta no existe."));
+    }
+
+    // ------------------------------------------------------------------
+    // Cambiar Contraseña (Sprint 2)
+    // ------------------------------------------------------------------
+
+    /**
+     * Historia: CAMBIAR CONTRASEÑA (ADMIN, GESTOR y CLIENTE).
+     * Algoritmo:
+     *  1. Rechaza una clave nueva de más de 72 bytes UTF-8 (BCrypt la truncaría en silencio).
+     *     El rango de 8 a 64 caracteres ya lo validó @Valid en CambioContrasenaSolicitud.
+     *  2. Busca la cuenta del token (404 si no existe).
+     *  3. Compara claveActual contra el hash BCrypt guardado. Si no coincide responde 400
+     *     (NUNCA 401: el frontend cerraría la sesión).
+     *  4. Rechaza que la nueva sea igual a la actual (400).
+     *  5. Calcula el nuevo hash y lo guarda con modificarLista solo si la clave no cambió
+     *     entretanto en otra sesión (si cambió, 409 para que el usuario reintente).
+     */
+    public void cambiarContrasena(String idUsuario, CambioContrasenaSolicitud solicitud) {
+        if (excedeLimiteBcrypt(solicitud.claveNueva())) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST,
+                    "La nueva contraseña es demasiado larga. Usa una más corta.");
+        }
+
+        Usuario usuario = usuarioRepositorio.buscarPorId(idUsuario)
+                .orElseThrow(() -> new ExcepcionNegocio(HttpStatus.NOT_FOUND, "La cuenta no existe."));
+
+        // Una clave actual de más de 72 bytes nunca pudo haberse guardado: se trata como incorrecta.
+        if (excedeLimiteBcrypt(solicitud.claveActual())
+                || !codificador.matches(solicitud.claveActual(), usuario.claveHash())) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, "La contraseña actual es incorrecta.");
+        }
+
+        if (solicitud.claveNueva().equals(solicitud.claveActual())) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST,
+                    "La nueva contraseña debe ser distinta a la actual.");
+        }
+
+        String hashNuevo = codificador.encode(solicitud.claveNueva());   // nunca texto plano
+        if (!usuarioRepositorio.actualizarClave(idUsuario, usuario.claveHash(), hashNuevo)) {
+            throw new ExcepcionNegocio(HttpStatus.CONFLICT,
+                    "Tu contraseña se modificó en otra sesión. Recarga e inténtalo de nuevo.");
+        }
     }
 
     // ------------------------------------------------------------------
