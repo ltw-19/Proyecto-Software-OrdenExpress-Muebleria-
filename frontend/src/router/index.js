@@ -99,7 +99,7 @@ const routes = [
     component: VistaDatosPersonales,
     meta: {
       requiereAutenticacion: true,
-      roles: ['ADMIN', 'CLIENTE'] // GESTOR no la ve según reglas de negocio
+      roles: ['ADMIN', 'GESTOR', 'CLIENTE'] // Sprint 2: GESTOR consulta en solo lectura y cambia su contraseña
     }
   },
   {

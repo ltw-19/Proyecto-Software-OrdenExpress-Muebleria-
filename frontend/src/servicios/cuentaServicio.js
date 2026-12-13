@@ -57,6 +57,28 @@ export const cuentaServicio = {
   async cambiarRol(idCuenta, nuevoRol) {
     const respuesta = await api.put(`/api/cuentas/${idCuenta}/rol`, { rol: nuevoRol })
     return respuesta.data
+  },
+
+  /**
+   * Consultar Cuenta (Sprint 2): datos frescos de la cuenta del token (todos los roles).
+   * GET /api/cuentas/yo
+   * @returns {Promise<{id, nombre, apellido, correo, telefono, direccion, rol}>}
+   */
+  async obtenerPerfil() {
+    const respuesta = await api.get('/api/cuentas/yo')
+    return respuesta.data
+  },
+
+  /**
+   * Cambiar Contraseña (Sprint 2, todos los roles).
+   * PUT /api/cuentas/yo/contrasena
+   * Si la clave actual es incorrecta el backend responde 400 (no 401), así no se cierra la sesión.
+   * @param {{claveActual: string, claveNueva: string}} datos
+   * @returns {Promise<{mensaje: string}>}
+   */
+  async cambiarContrasena(datos) {
+    const respuesta = await api.put('/api/cuentas/yo/contrasena', datos)
+    return respuesta.data
   }
 }
 

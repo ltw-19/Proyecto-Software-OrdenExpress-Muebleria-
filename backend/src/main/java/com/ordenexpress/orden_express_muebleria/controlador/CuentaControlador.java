@@ -1,5 +1,6 @@
 package com.ordenexpress.orden_express_muebleria.controlador;
 
+import com.ordenexpress.orden_express_muebleria.dto.CambioContrasenaSolicitud;
 import com.ordenexpress.orden_express_muebleria.dto.CambioRolSolicitud;
 import com.ordenexpress.orden_express_muebleria.dto.CuentaRespuesta;
 import com.ordenexpress.orden_express_muebleria.dto.IngresoRespuesta;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /** Endpoints de Gestionar Cuenta. Las demás historias de la épica se irán sumando aquí. */
 @RestController
@@ -74,5 +76,27 @@ public class CuentaControlador {
                                       @PathVariable String id,
                                       @Valid @RequestBody CambioRolSolicitud solicitud) {
         return cuentaServicio.cambiarRol(admin.id(), id, solicitud.rol());
+    }
+
+    /**
+     * GET /api/cuentas/yo → Consultar Cuenta (Sprint 2). Todos los roles.
+     * Devuelve la cuenta del token leída de usuarios.json, sin claveHash.
+     */
+    @GetMapping("/yo")
+    @PreAuthorize("hasAnyRole('ADMIN','GESTOR','CLIENTE')")
+    public CuentaRespuesta perfil(@AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return cuentaServicio.consultarCuenta(usuario.id());
+    }
+
+    /**
+     * PUT /api/cuentas/yo/contrasena → Cambiar Contraseña (Sprint 2). Todos los roles.
+     * 200 {"mensaje": "..."}; 400 si la clave actual es incorrecta, igual a la nueva o inválida.
+     */
+    @PutMapping("/yo/contrasena")
+    @PreAuthorize("hasAnyRole('ADMIN','GESTOR','CLIENTE')")
+    public Map<String, String> cambiarContrasena(@AuthenticationPrincipal UsuarioAutenticado usuario,
+                                                 @Valid @RequestBody CambioContrasenaSolicitud solicitud) {
+        cuentaServicio.cambiarContrasena(usuario.id(), solicitud);
+        return Map.of("mensaje", "Contraseña actualizada correctamente.");
     }
 }
