@@ -108,5 +108,6 @@ Una guarda de ruta redirige al ingreso si no hay sesión y bloquea según el rol
 - [ ] Modificar Ítem Carrito (`− / +`) en `VistaCarrito.vue` + `carritoServicio.js` — Guillermo
 - [ ] Editar Pedido (`PENDIENTE`: entrega para CLIENTE, `ajusteUsd` para GESTOR) en `VistaMisPedidos.vue` / `VistaPedidosRecibidos.vue` + `pedidoServicio.js` — Guillermo
 - [ ] Consultar y Añadir Reseña en `VistaDetalleMueble.vue` + `resenaServicio.js` — Juan
-- [ ] Modificar y Eliminar Reseña (autor/ADMIN) en `VistaDetalleMueble.vue` + `resenaServicio.js` — Luis
+- [x] Modificar Reseña (autor) en `VistaDetalleMueble.vue` + `resenaServicio.js` — Luis
+- [x] Eliminar Reseña (autor/ADMIN) en `VistaDetalleMueble.vue` + `resenaServicio.js` — Luis
 - [ ] Consultar Cuenta (habilitar ruta para GESTOR en solo lectura) y Cambiar Contraseña (todos los roles) en `VistaDatosPersonales.vue` + `cuentaServicio.js` — Diego

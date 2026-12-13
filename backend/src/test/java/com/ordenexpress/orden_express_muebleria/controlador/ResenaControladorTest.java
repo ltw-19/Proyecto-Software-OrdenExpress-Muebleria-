@@ -19,6 +19,7 @@ import java.util.List;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -95,6 +96,18 @@ class ResenaControladorTest {
                 .andExpect(jsonPath("$.mensaje").exists());
 
         mockMvc.perform(get("/api/resenas").param("idMueble", "m1"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.mensaje").exists());
+
+        mockMvc.perform(put("/api/resenas/{id}", "r1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"calificacion":4,"comentario":"Sin token"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.mensaje").exists());
+
+        mockMvc.perform(delete("/api/resenas/{id}", "r1"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.mensaje").exists());
     }
@@ -364,5 +377,248 @@ class ResenaControladorTest {
                 .andExpect(jsonPath("$.idUsuario", is(not("admin-falso"))))
                 .andExpect(jsonPath("$.nombreAutor", is("María López")))
                 .andExpect(jsonPath("$.fechaCreacion", is(not("2000-01-01T00:00:00Z"))));
+    }
+
+    @Test
+    void modificarResenaPorAutorPermisosYValidaciones() throws Exception {
+        String tokenAutor = registrarEIngresarCliente("autor.modificar@correo.com");
+        String tokenOtroCliente = registrarEIngresarCliente("otro.modificar@correo.com");
+        String tokenAdmin = iniciarSesion("admin@ordenexpress.com", "Admin2026*");
+        String tokenGestor = iniciarSesion("gestor@ordenexpress.com", "Gestor2026*");
+        String idMueble = obtenerPrimerIdMueble(tokenAutor);
+
+        // Compra aprobada y creación de reseña inicial
+        mockMvc.perform(post("/api/carrito/items")
+                        .header("Authorization", "Bearer " + tokenAutor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idMueble":"%s","cantidad":1}
+                                """.formatted(idMueble)))
+                .andExpect(status().isCreated());
+
+        MvcResult pedidoResult = mockMvc.perform(post("/api/pedidos")
+                        .header("Authorization", "Bearer " + tokenAutor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombre": "María",
+                                  "apellido": "López",
+                                  "telefono": "04121234567",
+                                  "direccion": "Av. Bolívar"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String idPedido = json.readTree(pedidoResult.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(put("/api/pedidos/{id}/aprobar", idPedido)
+                        .header("Authorization", "Bearer " + tokenGestor))
+                .andExpect(status().isOk());
+
+        MvcResult resenaResult = mockMvc.perform(post("/api/resenas")
+                        .header("Authorization", "Bearer " + tokenAutor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idMueble":"%s","calificacion":2,"comentario":"Reseña inicial"}
+                                """.formatted(idMueble)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode creada = json.readTree(resenaResult.getResponse().getContentAsString());
+        String idResena = creada.get("id").asString();
+        String idUsuarioAutor = creada.get("idUsuario").asString();
+        String fechaCreacion = creada.get("fechaCreacion").asString();
+
+        // Otro CLIENTE -> 403; ADMIN y GESTOR -> 403; inexistente -> 404
+        mockMvc.perform(put("/api/resenas/{id}", idResena)
+                        .header("Authorization", "Bearer " + tokenOtroCliente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"calificacion":1,"comentario":"No soy el autor"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").isNotEmpty());
+
+        mockMvc.perform(put("/api/resenas/{id}", idResena)
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"calificacion":1,"comentario":"Soy admin"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/resenas/{id}", idResena)
+                        .header("Authorization", "Bearer " + tokenGestor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"calificacion":1,"comentario":"Soy gestor"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/resenas/{id}", "resena-inexistente")
+                        .header("Authorization", "Bearer " + tokenAutor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"calificacion":5,"comentario":"No existe"}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensaje").isNotEmpty());
+
+        // Payloads inválidos -> 400
+        List<String> payloadsInvalidos = List.of(
+                """
+                        {"calificacion":0,"comentario":"cero"}
+                        """,
+                """
+                        {"calificacion":6,"comentario":"seis"}
+                        """,
+                """
+                        {"calificacion":4.5,"comentario":"decimal"}
+                        """,
+                """
+                        {"calificacion":"5","comentario":"texto"}
+                        """,
+                """
+                        {"calificacion":1e1,"comentario":"cientifica"}
+                        """,
+                """
+                        {"calificacion":true,"comentario":"booleano"}
+                        """,
+                """
+                        {"calificacion":4,"comentario":"   "}
+                        """,
+                "{malformed"
+        );
+        for (String payload : payloadsInvalidos) {
+            mockMvc.perform(put("/api/resenas/{id}", idResena)
+                            .header("Authorization", "Bearer " + tokenAutor)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(payload))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").isNotEmpty());
+        }
+
+        // Edición exitosa por el autor (ignora campos falsificados) -> 200
+        mockMvc.perform(put("/api/resenas/{id}", idResena)
+                        .header("Authorization", "Bearer " + tokenAutor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "idUsuario": "otro-id",
+                                  "nombreAutor": "Impostor",
+                                  "idMueble": "otro-mueble",
+                                  "calificacion": 5,
+                                  "comentario": "  Excelente luego de usarlo varias semanas  "
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is(idResena)))
+                .andExpect(jsonPath("$.idMueble", is(idMueble)))
+                .andExpect(jsonPath("$.idUsuario", is(idUsuarioAutor)))
+                .andExpect(jsonPath("$.nombreAutor", is("María López")))
+                .andExpect(jsonPath("$.calificacion", is(5)))
+                .andExpect(jsonPath("$.comentario", is("Excelente luego de usarlo varias semanas")))
+                .andExpect(jsonPath("$.fechaCreacion", is(fechaCreacion)))
+                .andExpect(jsonPath("$.fechaModificacion").isNotEmpty());
+    }
+
+    @Test
+    void eliminarResenaPorAutorAdminGestorYNoEncontrado() throws Exception {
+        String tokenAutor = registrarEIngresarCliente("autor.eliminar@correo.com");
+        String tokenOtroCliente = registrarEIngresarCliente("otro.eliminar@correo.com");
+        String tokenAdmin = iniciarSesion("admin@ordenexpress.com", "Admin2026*");
+        String tokenGestor = iniciarSesion("gestor@ordenexpress.com", "Gestor2026*");
+        String idMueble = obtenerPrimerIdMueble(tokenAutor);
+
+        mockMvc.perform(post("/api/carrito/items")
+                        .header("Authorization", "Bearer " + tokenAutor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idMueble":"%s","cantidad":1}
+                                """.formatted(idMueble)))
+                .andExpect(status().isCreated());
+
+        MvcResult pedidoResult = mockMvc.perform(post("/api/pedidos")
+                        .header("Authorization", "Bearer " + tokenAutor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombre": "María",
+                                  "apellido": "López",
+                                  "telefono": "04121234567",
+                                  "direccion": "Av. Bolívar"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String idPedido = json.readTree(pedidoResult.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(put("/api/pedidos/{id}/aprobar", idPedido)
+                        .header("Authorization", "Bearer " + tokenGestor))
+                .andExpect(status().isOk());
+
+        MvcResult antesResult = mockMvc.perform(get("/api/resenas")
+                        .param("idMueble", idMueble)
+                        .header("Authorization", "Bearer " + tokenAutor))
+                .andExpect(status().isOk())
+                .andReturn();
+        int totalAntes = json.readTree(antesResult.getResponse().getContentAsString()).get("totalResenas").asInt();
+
+        // Crea dos reseñas del mismo autor
+        MvcResult r1Result = mockMvc.perform(post("/api/resenas")
+                        .header("Authorization", "Bearer " + tokenAutor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idMueble":"%s","calificacion":5,"comentario":"Primera para eliminar por autor"}
+                                """.formatted(idMueble)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String idResena1 = json.readTree(r1Result.getResponse().getContentAsString()).get("id").asString();
+
+        MvcResult r2Result = mockMvc.perform(post("/api/resenas")
+                        .header("Authorization", "Bearer " + tokenAutor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idMueble":"%s","calificacion":2,"comentario":"Segunda para eliminar por admin"}
+                                """.formatted(idMueble)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String idResena2 = json.readTree(r2Result.getResponse().getContentAsString()).get("id").asString();
+
+        // Otro CLIENTE y GESTOR -> 403; inexistente -> 404
+        mockMvc.perform(delete("/api/resenas/{id}", idResena1)
+                        .header("Authorization", "Bearer " + tokenOtroCliente))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").isNotEmpty());
+
+        mockMvc.perform(delete("/api/resenas/{id}", idResena1)
+                        .header("Authorization", "Bearer " + tokenGestor))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").isNotEmpty());
+
+        mockMvc.perform(delete("/api/resenas/{id}", "resena-inexistente")
+                        .header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensaje").isNotEmpty());
+
+        // CLIENTE autor elimina su propia reseña -> 204 sin cuerpo; segundo intento -> 404
+        mockMvc.perform(delete("/api/resenas/{id}", idResena1)
+                        .header("Authorization", "Bearer " + tokenAutor))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/api/resenas/{id}", idResena1)
+                        .header("Authorization", "Bearer " + tokenAutor))
+                .andExpect(status().isNotFound());
+
+        // ADMIN elimina cualquier reseña restante por moderación -> 204
+        mockMvc.perform(delete("/api/resenas/{id}", idResena2)
+                        .header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/resenas")
+                        .param("idMueble", idMueble)
+                        .header("Authorization", "Bearer " + tokenAutor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalResenas", is(totalAntes)))
+                .andExpect(jsonPath("$.resenas", hasSize(totalAntes)));
     }
 }

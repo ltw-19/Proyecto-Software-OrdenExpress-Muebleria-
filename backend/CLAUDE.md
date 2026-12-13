@@ -58,6 +58,7 @@ Java 25, Maven, **Spring Boot 4.1.2** (Spring Framework 7, Spring Security 7), J
 - `POST /api/muebles`, `GET /api/muebles`, `GET /api/muebles/categorias`, `GET /api/muebles/{id}`, `PUT /api/muebles/{id}`, `DELETE /api/muebles/{id}`
 - `POST /api/carrito/items`, `GET /api/carrito`, `DELETE /api/carrito/items/{idMueble}`
 - `POST /api/pedidos`, `GET /api/pedidos/{id}/preorden`, `GET /api/pedidos`, `GET /api/pedidos/{id}`, `PUT /api/pedidos/{id}/aprobar`, `PUT /api/pedidos/{id}/rechazar`, `DELETE /api/pedidos/{id}`
+- `PUT /api/resenas/{id}`, `DELETE /api/resenas/{id}`
 
 ## Endpoints por implementar (Sprint 2 — Contrato oficial)
 | Método y ruta | Roles (`@PreAuthorize`) | Cuerpo / Respuesta / Errores |
@@ -80,8 +81,8 @@ Java 25, Maven, **Spring Boot 4.1.2** (Spring Framework 7, Spring Security 7), J
 - [ ] Editar Pedido (`PUT /api/pedidos/{id}`) — Guillermo
 - [ ] Estructura base Reseñas + Añadir Reseña (`POST /api/resenas`) — Juan
 - [ ] Consultar Reseña (`GET /api/resenas?idMueble={id}`) — Juan
-- [ ] Modificar Reseña (`PUT /api/resenas/{id}`) — Luis
-- [ ] Eliminar Reseña (`DELETE /api/resenas/{id}`) — Luis
+- [x] Modificar Reseña (`PUT /api/resenas/{id}`) — Luis
+- [x] Eliminar Reseña (`DELETE /api/resenas/{id}`) — Luis
 - [ ] Cambiar Contraseña (`PUT /api/cuentas/yo/contrasena`) — Diego
 - [ ] Consultar Cuenta (`GET /api/cuentas/yo`) — Diego
 

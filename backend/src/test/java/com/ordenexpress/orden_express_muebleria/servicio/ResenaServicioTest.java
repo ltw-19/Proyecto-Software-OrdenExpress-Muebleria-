@@ -3,6 +3,7 @@ package com.ordenexpress.orden_express_muebleria.servicio;
 import com.ordenexpress.orden_express_muebleria.dto.AgregarItemCarritoSolicitud;
 import com.ordenexpress.orden_express_muebleria.dto.ConsultaResenasRespuesta;
 import com.ordenexpress.orden_express_muebleria.dto.CrearResenaSolicitud;
+import com.ordenexpress.orden_express_muebleria.dto.ModificarResenaSolicitud;
 import com.ordenexpress.orden_express_muebleria.dto.PedidoRespuesta;
 import com.ordenexpress.orden_express_muebleria.dto.RegistrarPedidoSolicitud;
 import com.ordenexpress.orden_express_muebleria.dto.ResenaRespuesta;
@@ -246,5 +247,131 @@ class ResenaServicioTest {
         assertEquals(hilos, consulta.totalResenas());
         assertEquals(hilos, consulta.resenas().size());
         assertEquals(new BigDecimal("5.0"), consulta.promedioCalificacion());
+    }
+
+    @Test
+    void modificarResenaPropiaActualizaDatosYRecalculaPromedio() {
+        PedidoRespuesta pedido = registrarPedido("c1", "m1");
+        pedidoServicio.aprobar(pedido.id());
+
+        ResenaRespuesta creada = resenaServicio.anadir("c1",
+                new CrearResenaSolicitud("m1", 3, "Buen mueble, pero tardó en llegar."));
+
+        ResenaRespuesta editada = resenaServicio.modificar("c1", creada.id(),
+                new ModificarResenaSolicitud(5, "  Excelente calidad luego de usarlo un mes.  "));
+
+        assertEquals(creada.id(), editada.id());
+        assertEquals("m1", editada.idMueble());
+        assertEquals("c1", editada.idUsuario());
+        assertEquals("Ana Pérez", editada.nombreAutor());
+        assertEquals(5, editada.calificacion());
+        assertEquals("Excelente calidad luego de usarlo un mes.", editada.comentario());
+        assertEquals(creada.fechaCreacion(), editada.fechaCreacion());
+        assertNotNull(editada.fechaModificacion());
+
+        ConsultaResenasRespuesta consulta = resenaServicio.consultarPorMueble("m1");
+        assertEquals(new BigDecimal("5.0"), consulta.promedioCalificacion());
+        assertEquals(1, consulta.totalResenas());
+        assertEquals("Excelente calidad luego de usarlo un mes.", consulta.resenas().get(0).comentario());
+    }
+
+    @Test
+    void modificarResenaAjenaResponde403YSinAlterarArchivo() {
+        PedidoRespuesta pedido = registrarPedido("c1", "m1");
+        pedidoServicio.aprobar(pedido.id());
+        ResenaRespuesta creada = resenaServicio.anadir("c1",
+                new CrearResenaSolicitud("m1", 4, "Comentario original"));
+
+        ExcepcionNegocio error = assertThrows(ExcepcionNegocio.class, () ->
+                resenaServicio.modificar("c2", creada.id(), new ModificarResenaSolicitud(1, "Intento ajeno")));
+        assertEquals(HttpStatus.FORBIDDEN, error.getEstado());
+
+        Resena persistida = resenas.buscarPorId(creada.id()).orElseThrow();
+        assertEquals(4, persistida.calificacion());
+        assertEquals("Comentario original", persistida.comentario());
+        assertNull(persistida.fechaModificacion());
+    }
+
+    @Test
+    void modificarResenaInexistenteYCamposInvalidos() {
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.modificar("c1", "no-existe",
+                        new ModificarResenaSolicitud(5, "No existe"))).getEstado());
+
+        assertEquals(HttpStatus.UNAUTHORIZED, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.modificar("   ", "r1",
+                        new ModificarResenaSolicitud(5, "Sin sesión"))).getEstado());
+
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.modificar("c1", "   ",
+                        new ModificarResenaSolicitud(5, "Id vacío"))).getEstado());
+
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.modificar("c1", "r1",
+                        new ModificarResenaSolicitud(0, "Mala nota"))).getEstado());
+
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.modificar("c1", "r1",
+                        new ModificarResenaSolicitud(6, "Nota alta"))).getEstado());
+
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.modificar("c1", "r1",
+                        new ModificarResenaSolicitud(4, "   "))).getEstado());
+
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.modificar("c1", "r1",
+                        new ModificarResenaSolicitud(4, "x".repeat(501)))).getEstado());
+    }
+
+    @Test
+    void eliminarResenaPropiaComoClienteYRecalculaPromedio() {
+        PedidoRespuesta pedido = registrarPedido("c1", "m1");
+        pedidoServicio.aprobar(pedido.id());
+
+        ResenaRespuesta r1 = resenaServicio.anadir("c1", new CrearResenaSolicitud("m1", 5, "Excelente"));
+        ResenaRespuesta r2 = resenaServicio.anadir("c1", new CrearResenaSolicitud("m1", 3, "Regular"));
+
+        resenaServicio.eliminar("c1", Rol.CLIENTE, r2.id());
+
+        ConsultaResenasRespuesta consulta = resenaServicio.consultarPorMueble("m1");
+        assertEquals(1, consulta.totalResenas());
+        assertEquals(new BigDecimal("5.0"), consulta.promedioCalificacion());
+        assertEquals(List.of(r1.id()), consulta.resenas().stream().map(ResenaRespuesta::id).toList());
+        assertTrue(resenas.buscarPorId(r2.id()).isEmpty());
+    }
+
+    @Test
+    void eliminarResenaAjenaComoClienteOGestorResponde403YAdminPuedeEliminarCualquiera() {
+        PedidoRespuesta pedido = registrarPedido("c1", "m1");
+        pedidoServicio.aprobar(pedido.id());
+        ResenaRespuesta creada = resenaServicio.anadir("c1",
+                new CrearResenaSolicitud("m1", 4, "Reseña de Ana"));
+
+        // Otro CLIENTE -> 403
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.eliminar("c2", Rol.CLIENTE, creada.id())).getEstado());
+        // GESTOR -> 403
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.eliminar("gestor-1", Rol.GESTOR, creada.id())).getEstado());
+        assertTrue(resenas.buscarPorId(creada.id()).isPresent());
+
+        // ADMIN -> elimina cualquiera por moderación
+        resenaServicio.eliminar("admin-1", Rol.ADMIN, creada.id());
+        assertTrue(resenas.buscarPorId(creada.id()).isEmpty());
+        ConsultaResenasRespuesta consulta = resenaServicio.consultarPorMueble("m1");
+        assertEquals(0, consulta.totalResenas());
+        assertEquals(new BigDecimal("0.0"), consulta.promedioCalificacion());
+    }
+
+    @Test
+    void eliminarResenaInexistenteYParametrosInvalidos() {
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.eliminar("c1", Rol.CLIENTE, "no-existe")).getEstado());
+        assertEquals(HttpStatus.UNAUTHORIZED, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.eliminar("   ", Rol.CLIENTE, "r1")).getEstado());
+        assertEquals(HttpStatus.UNAUTHORIZED, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.eliminar("c1", null, "r1")).getEstado());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ExcepcionNegocio.class,
+                () -> resenaServicio.eliminar("c1", Rol.CLIENTE, "   ")).getEstado());
     }
 }

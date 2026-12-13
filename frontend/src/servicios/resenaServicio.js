@@ -31,6 +31,30 @@ export const resenaServicio = {
       comentario: datos.comentario
     })
     return respuesta.data
+  },
+
+  /**
+   * Modificar calificación y comentario de una reseña propia (solo CLIENTE autor).
+   * PUT /api/resenas/{id}
+   * @param {string} id
+   * @param {{calificacion: number, comentario: string}} datos
+   * @returns {Promise<{id: string, idMueble: string, idUsuario: string, nombreAutor: string, calificacion: number, comentario: string, fechaCreacion: string, fechaModificacion: string|null}>}
+   */
+  async modificar(id, datos) {
+    const respuesta = await api.put(`/api/resenas/${id}`, {
+      calificacion: datos.calificacion,
+      comentario: datos.comentario
+    })
+    return respuesta.data
+  },
+
+  /**
+   * Eliminar una reseña (CLIENTE solo propias; ADMIN cualquiera).
+   * DELETE /api/resenas/{id}
+   * @param {string} id
+   */
+  async eliminar(id) {
+    await api.delete(`/api/resenas/${id}`)
   }
 }
 
