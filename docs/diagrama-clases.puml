@@ -212,6 +212,7 @@ class PedidoControlador <<Controller>> {
   +consultarDetalle(usuario: UsuarioAutenticado, id: String): PedidoRespuesta
   +aprobar(id: String): PedidoRespuesta
   +rechazar(id: String): PedidoRespuesta
+  +editar(usuario: UsuarioAutenticado, id: String, solicitud: EditarPedidoSolicitud): PedidoRespuesta
   +eliminar(usuario: UsuarioAutenticado, id: String): ResponseEntity<Void>
   +descargarPreorden(usuario: UsuarioAutenticado, id: String): ResponseEntity<byte[]>
 }
@@ -220,6 +221,7 @@ class CarritoControlador <<Controller>> {
   -carritoServicio: CarritoServicio
   +consultar(usuario: UsuarioAutenticado): CarritoRespuesta
   +agregarItem(usuario: UsuarioAutenticado, solicitud: AgregarItemCarritoSolicitud): ResponseEntity<CarritoRespuesta>
+  +modificarItem(usuario: UsuarioAutenticado, idMueble: String, solicitud: ModificarItemCarritoSolicitud): CarritoRespuesta
   +eliminarItem(usuario: UsuarioAutenticado, idMueble: String): CarritoRespuesta
 }
 
@@ -265,6 +267,7 @@ class PedidoServicio <<Service>> {
   +consultarDetalle(idUsuario: String, rol: Rol, idPedido: String): PedidoRespuesta
   +aprobar(idPedido: String): PedidoRespuesta
   +rechazar(idPedido: String): PedidoRespuesta
+  +editar(idUsuario: String, rol: Rol, idPedido: String, solicitud: EditarPedidoSolicitud): PedidoRespuesta
   +eliminar(idUsuario: String, rol: Rol, idPedido: String): void
   +generarPreorden(idUsuario: String, idPedido: String): Preorden
 }
@@ -275,6 +278,7 @@ class CarritoServicio <<Service>> {
   -conversionMoneda: ConversionMonedaServicio
   +consultar(idUsuario: String): CarritoRespuesta
   +agregarItem(idUsuario: String, solicitud: AgregarItemCarritoSolicitud): CarritoRespuesta
+  +modificarItem(idUsuario: String, idMueble: String, solicitud: ModificarItemCarritoSolicitud): CarritoRespuesta
   +eliminarItem(idUsuario: String, idMueble: String): CarritoRespuesta
 }
 
@@ -336,6 +340,7 @@ class PedidoRepositorio <<Repository>> {
 class CarritoRepositorio <<Repository>> {
   -archivos: ServicioArchivoJson
   +buscarPorClienteId(idCliente: String): Optional<Carrito>
+  +modificarCantidadItem(idUsuario: String, idMueble: String, nuevaCantidad: int): Optional<Carrito>
   +guardar(carrito: Carrito): void
   +vaciar(idCliente: String): void
 }
@@ -407,6 +412,7 @@ class Pedido <<Record>> {
   +idCliente: String
   +timestamp: Instant
   +tasaBcv: BigDecimal
+  +ajusteUsd: BigDecimal
   +totalUsd: BigDecimal
   +totalBs: BigDecimal
   +estado: EstadoPedido
@@ -474,11 +480,20 @@ class RegistrarPedidoSolicitud <<DTO>> {
   +direccion: String
 }
 
+class EditarPedidoSolicitud <<DTO>> {
+  +nombre: String
+  +apellido: String
+  +telefono: String
+  +direccion: String
+  +ajusteUsd: BigDecimal
+}
+
 class PedidoRespuesta <<DTO>> {
   +id: String
   +numero: String
   +timestamp: Instant
   +tasaBcv: BigDecimal
+  +ajusteUsd: BigDecimal
   +totalUsd: BigDecimal
   +totalBs: BigDecimal
   +estado: EstadoPedido
@@ -489,6 +504,10 @@ class PedidoRespuesta <<DTO>> {
 
 class AgregarItemCarritoSolicitud <<DTO>> {
   +idMueble: String
+  +cantidad: Integer
+}
+
+class ModificarItemCarritoSolicitud <<DTO>> {
   +cantidad: Integer
 }
 
@@ -654,7 +673,7 @@ CuentaServicioJS --> ApiJS : usa
 ' ==============================================================================
 MuebleServicioJS ..> MuebleControlador : "«HTTP GET /api/muebles»\n«HTTP POST /api/muebles»"
 PedidoServicioJS ..> PedidoControlador : "«HTTP POST /api/pedidos»\n«HTTP GET /api/pedidos»\n«HTTP PUT /api/pedidos/{id}»"
-CarritoServicioJS ..> CarritoControlador : "«HTTP GET /api/carrito»\n«HTTP POST /api/carrito/items»"
+CarritoServicioJS ..> CarritoControlador : "«HTTP GET /api/carrito»\n«HTTP POST /api/carrito/items»\n«HTTP PUT /api/carrito/items/{idMueble}»"
 CuentaServicioJS ..> CuentaControlador : "«HTTP POST /api/cuentas/ingresar»\n«HTTP POST /api/cuentas/registro»\n«HTTP PUT /api/cuentas/yo»"
 
 ' ==============================================================================
@@ -718,8 +737,10 @@ ItemCarrito ..> Mueble : referencia idMueble
 MuebleControlador ..> MuebleSolicitud : recibe
 MuebleControlador ..> MuebleRespuesta : retorna
 PedidoControlador ..> RegistrarPedidoSolicitud : recibe
+PedidoControlador ..> EditarPedidoSolicitud : recibe
 PedidoControlador ..> PedidoRespuesta : retorna
 CarritoControlador ..> AgregarItemCarritoSolicitud : recibe
+CarritoControlador ..> ModificarItemCarritoSolicitud : recibe
 CarritoControlador ..> CarritoRespuesta : retorna
 CuentaControlador ..> IngresoSolicitud : recibe
 CuentaControlador ..> IngresoRespuesta : retorna

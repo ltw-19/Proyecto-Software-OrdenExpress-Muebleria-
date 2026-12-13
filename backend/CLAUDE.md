@@ -56,16 +56,14 @@ Java 25, Maven, **Spring Boot 4.1.2** (Spring Framework 7, Spring Security 7), J
 ## Endpoints implementados (Sprint 1)
 - `POST /api/cuentas/ingresar`, `POST /api/cuentas/registro`, `PUT /api/cuentas/yo`, `GET /api/cuentas`, `PUT /api/cuentas/{id}/rol`
 - `POST /api/muebles`, `GET /api/muebles`, `GET /api/muebles/categorias`, `GET /api/muebles/{id}`, `PUT /api/muebles/{id}`, `DELETE /api/muebles/{id}`
-- `POST /api/carrito/items`, `GET /api/carrito`, `DELETE /api/carrito/items/{idMueble}`
-- `POST /api/pedidos`, `GET /api/pedidos/{id}/preorden`, `GET /api/pedidos`, `GET /api/pedidos/{id}`, `PUT /api/pedidos/{id}/aprobar`, `PUT /api/pedidos/{id}/rechazar`, `DELETE /api/pedidos/{id}`
+- `POST /api/carrito/items`, `GET /api/carrito`, `PUT /api/carrito/items/{idMueble}`, `DELETE /api/carrito/items/{idMueble}`
+- `POST /api/pedidos`, `GET /api/pedidos/{id}/preorden`, `GET /api/pedidos`, `GET /api/pedidos/{id}`, `PUT /api/pedidos/{id}`, `PUT /api/pedidos/{id}/aprobar`, `PUT /api/pedidos/{id}/rechazar`, `DELETE /api/pedidos/{id}`
 
 ## Endpoints por implementar (Sprint 2 — Contrato oficial)
 | Método y ruta | Roles (`@PreAuthorize`) | Cuerpo / Respuesta / Errores |
 |---|---|---|
 | `PUT /api/muebles/{id}` | `ADMIN`, `GESTOR` | `{nombre, categoria, descripcion, dimensiones:{ancho,alto,profundidad}, material, urlFoto, precioUsd, unidades}` → `200` `MuebleRespuesta`. `404` si no existe. |
 | `DELETE /api/muebles/{id}` | `ADMIN` | sin cuerpo → `204`. Limpia referencias en `carritos.json`. `404` si no existe; `403` otros roles. |
-| `PUT /api/carrito/items/{idMueble}` | `CLIENTE` | `{cantidad}` (≥ 1) → `200` carrito recalculado. `409` "Stock insuficiente"; `404` ítem o mueble inexistente. |
-| `PUT /api/pedidos/{id}` | `CLIENTE`, `GESTOR` | `CLIENTE`: `{nombre, apellido, telefono, direccion}` (solo propio `PENDIENTE`). `GESTOR`: `{ajusteUsd}` (cualquier `PENDIENTE`). → `200` pedido actualizado. `409` si no está `PENDIENTE`; `403` ajeno o `ADMIN`; `404` no existe; `400` total ≤ 0 o validación. |
 | `POST /api/resenas` | `CLIENTE` | `{idMueble, calificacion, comentario}` → `201` `ResenaRespuesta`. `404` mueble no existe; `403` sin pedido `APROBADO` de ese mueble; `400` validación. |
 | `GET /api/resenas?idMueble={id}` | todos | → `200` `{idMueble, promedioCalificacion, totalResenas, resenas:[...]}`. `404` mueble no existe. |
 | `PUT /api/resenas/{id}` | `CLIENTE` | `{calificacion, comentario}` → `200` `ResenaRespuesta`. `403` si no es el autor; `404` no existe. |
@@ -76,8 +74,8 @@ Java 25, Maven, **Spring Boot 4.1.2** (Spring Framework 7, Spring Security 7), J
 ## Pendiente (Sprint 2)
 - [x] Editar Mueble (`PUT /api/muebles/{id}`) — Jesús
 - [x] Eliminar Mueble (`DELETE /api/muebles/{id}`) — Jesús
-- [ ] Modificar Ítem Carrito (`PUT /api/carrito/items/{idMueble}`) — Guillermo
-- [ ] Editar Pedido (`PUT /api/pedidos/{id}`) — Guillermo
+- [x] Modificar Ítem Carrito (`PUT /api/carrito/items/{idMueble}`) — Guillermo
+- [x] Editar Pedido (`PUT /api/pedidos/{id}`) — Guillermo
 - [ ] Estructura base Reseñas + Añadir Reseña (`POST /api/resenas`) — Juan
 - [ ] Consultar Reseña (`GET /api/resenas?idMueble={id}`) — Juan
 - [ ] Modificar Reseña (`PUT /api/resenas/{id}`) — Luis

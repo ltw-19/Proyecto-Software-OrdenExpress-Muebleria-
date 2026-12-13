@@ -119,6 +119,47 @@ public class CarritoRepositorio {
     }
 
     /**
+     * Actualiza la cantidad de un mueble existente en el carrito del usuario bajo el candado
+     * de carritos.json. Lo usa "Modificar ítem del Carrito".
+     *
+     * Conserva el orden y la fechaAgregado original del ítem y limpia cualquier ítem null dañado.
+     *
+     * @return el carrito actualizado, o vacío si el usuario no tiene carrito o ese mueble no está en él.
+     */
+    public Optional<Carrito> modificarCantidadItem(String idUsuario, String idMueble, int nuevaCantidad) {
+        return archivos.modificarLista(ARCHIVO, Carrito.class, lista -> {
+            int posicion = posicionDe(lista, idUsuario);
+            if (posicion < 0 || lista.get(posicion).items() == null) {
+                return Optional.<Carrito>empty();
+            }
+
+            List<Carrito.ItemCarrito> actualizados = new ArrayList<>();
+            boolean encontrado = false;
+            for (Carrito.ItemCarrito item : lista.get(posicion).items()) {
+                if (item == null || item.idMueble() == null) {
+                    continue;
+                }
+                if (item.idMueble().equals(idMueble)) {
+                    encontrado = true;
+                    actualizados.add(new Carrito.ItemCarrito(
+                            item.idMueble(),
+                            nuevaCantidad,
+                            item.fechaAgregado() != null ? item.fechaAgregado() : Instant.now()));
+                } else {
+                    actualizados.add(item);
+                }
+            }
+            if (!encontrado) {
+                return Optional.<Carrito>empty();
+            }
+
+            Carrito actualizado = new Carrito(idUsuario, actualizados, Instant.now());
+            lista.set(posicion, actualizado);
+            return Optional.of(actualizado);
+        });
+    }
+
+    /**
      * Entrega los ítems del carrito del usuario a {@code procesar} y, SOLO si este termina sin error,
      * deja el carrito vacío (items [] y nunca null). Lo usa "Registrar Pedido".
      *

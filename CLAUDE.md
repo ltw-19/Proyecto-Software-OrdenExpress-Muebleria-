@@ -38,8 +38,8 @@ Roles: `ADMIN`, `GESTOR` (Gestor de Ventas), `CLIENTE`.
 - Cuenta: *Crear* (`CLIENTE`), *Modificar* (`ADMIN`, `CLIENTE`; el `ADMIN` además cambia roles). Iniciar sesión es requisito técnico.
 
 **Sprint 2 (ALCANCE ACTUAL — 10 HU, 2 por integrante):**
-- **Muebles (Jesús):** *Editar Mueble* (`ADMIN`, `GESTOR`), *Eliminar Mueble* (`ADMIN`).
-- **Carrito y Pedidos (Guillermo):** *Modificar Ítem Carrito* (`CLIENTE`), *Editar Pedido* (`CLIENTE`, `GESTOR`).
+- **Muebles (Jesús):** *Editar Mueble* (`ADMIN`, `GESTOR`), *Eliminar Mueble* (`ADMIN`). *(Backend listo)*
+- **Carrito y Pedidos (Guillermo — Backend listo [x]):** *Modificar Ítem Carrito* (`CLIENTE`), *Editar Pedido* (`CLIENTE`, `GESTOR`).
 - **Reseñas — Alta/Lectura (Juan):** *Añadir Reseña* (`CLIENTE`), *Consultar Reseña* (`TODOS`).
 - **Reseñas — Edición/Moderación (Luis):** *Modificar Reseña* (`CLIENTE`), *Eliminar Reseña* (`ADMIN`, `CLIENTE`).
 - **Cuentas (Diego):** *Cambiar Contraseña* (`TODOS`), *Consultar Cuenta* (`TODOS`).
@@ -83,4 +83,4 @@ Siempre `{"mensaje": "..."}`: 400 validación o contraseña actual incorrecta, 4
 Al cerrar cada historia se entrega: **Interfaz Humano-Máquina**, **Arquitectura**, **Estructura de datos** y **Algoritmo**. Backend y frontend documentan cada uno su parte.
 
 ## Pendiente (global — Sprint 2)
-Implementar y probar las 10 historias de usuario del Sprint 2 en backend y frontend, manteniendo trazabilidad 1:1 con el Diagrama de Clases. *Actualiza esta sección al cerrar cada historia.*
+Implementar y probar las historias restantes del Sprint 2 en backend y frontend, manteniendo trazabilidad 1:1 con el Diagrama de Clases. Ya completado en backend: Muebles (Jesús) y Carrito y Pedidos (Guillermo). *Actualiza esta sección al cerrar cada historia.*
