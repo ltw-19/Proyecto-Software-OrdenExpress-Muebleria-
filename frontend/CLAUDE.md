@@ -104,9 +104,9 @@ Una guarda de ruta redirige al ingreso si no hay sesión y bloquea según el rol
 - [x] Carrito (`VistaCarrito.vue`), Pre-orden PDF + WhatsApp, Mis pedidos (`VistaMisPedidos.vue`) y Pedidos recibidos (`VistaPedidosRecibidos.vue`).
 
 ### Pendiente (Sprint 2)
-- [ ] Editar y Eliminar Mueble en `VistaInventario.vue` + `muebleServicio.js` — Jesús
+- [x] Editar y Eliminar Mueble en `VistaInventario.vue` + `muebleServicio.js` — Jesús
 - [x] Modificar Ítem Carrito (`− / +`) en `VistaCarrito.vue` + `carritoServicio.js` — Guillermo
 - [x] Editar Pedido (`PENDIENTE`: entrega para CLIENTE, `ajusteUsd` para GESTOR) en `VistaMisPedidos.vue` / `VistaPedidosRecibidos.vue` + `pedidoServicio.js` — Guillermo
-- [ ] Consultar y Añadir Reseña en `VistaDetalleMueble.vue` + `resenaServicio.js` — Juan
-- [ ] Modificar y Eliminar Reseña (autor/ADMIN) en `VistaDetalleMueble.vue` + `resenaServicio.js` — Luis
+- [x] Consultar y Añadir Reseña en `VistaDetalleMueble.vue` + `resenaServicio.js` — Juan
+- [x] Modificar y Eliminar Reseña (autor/ADMIN) en `VistaDetalleMueble.vue` + `resenaServicio.js` — Luis
 - [ ] Consultar Cuenta (habilitar ruta para GESTOR en solo lectura) y Cambiar Contraseña (todos los roles) en `VistaDatosPersonales.vue` + `cuentaServicio.js` — Diego

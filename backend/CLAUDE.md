@@ -76,10 +76,10 @@ Java 25, Maven, **Spring Boot 4.1.2** (Spring Framework 7, Spring Security 7), J
 - [x] Eliminar Mueble (`DELETE /api/muebles/{id}`) — Jesús
 - [x] Modificar Ítem Carrito (`PUT /api/carrito/items/{idMueble}`) — Guillermo
 - [x] Editar Pedido (`PUT /api/pedidos/{id}`) — Guillermo
-- [ ] Estructura base Reseñas + Añadir Reseña (`POST /api/resenas`) — Juan
-- [ ] Consultar Reseña (`GET /api/resenas?idMueble={id}`) — Juan
-- [ ] Modificar Reseña (`PUT /api/resenas/{id}`) — Luis
-- [ ] Eliminar Reseña (`DELETE /api/resenas/{id}`) — Luis
+- [x] Estructura base Reseñas + Añadir Reseña (`POST /api/resenas`) — Juan
+- [x] Consultar Reseña (`GET /api/resenas?idMueble={id}`) — Juan
+- [x] Modificar Reseña (`PUT /api/resenas/{id}`) — Luis
+- [x] Eliminar Reseña (`DELETE /api/resenas/{id}`) — Luis
 - [ ] Cambiar Contraseña (`PUT /api/cuentas/yo/contrasena`) — Diego
 - [ ] Consultar Cuenta (`GET /api/cuentas/yo`) — Diego
 
