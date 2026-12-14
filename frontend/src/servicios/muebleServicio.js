@@ -54,6 +54,27 @@ export const muebleServicio = {
   async registrarMueble(datos) {
     const respuesta = await api.post('/api/muebles', datos)
     return respuesta.data
+  },
+
+  /**
+   * Editar un mueble existente en el inventario (solo ADMIN y GESTOR).
+   * PUT /api/muebles/{id}
+   * @param {string} id
+   * @param {{nombre: string, categoria: string, descripcion: string, dimensiones: {ancho: number, alto: number, profundidad: number}, material: string, urlFoto: string, precioUsd: number, unidades: number}} datos
+   * @returns {Promise<Object>}
+   */
+  async editarMueble(id, datos) {
+    const respuesta = await api.put(`/api/muebles/${id}`, datos)
+    return respuesta.data
+  },
+
+  /**
+   * Eliminar un mueble del inventario (solo ADMIN).
+   * DELETE /api/muebles/{id}
+   * @param {string} id
+   */
+  async eliminarMueble(id) {
+    await api.delete(`/api/muebles/${id}`)
   }
 }
 
