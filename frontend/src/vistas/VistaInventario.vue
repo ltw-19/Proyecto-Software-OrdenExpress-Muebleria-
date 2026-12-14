@@ -1,17 +1,31 @@
 <script setup>
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, nextTick, onMounted } from 'vue'
+import { sesion } from '../estado/sesion.js'
 import { muebleServicio, extraerMensajeError } from '../servicios/muebleServicio.js'
 import AlertaMensaje from '../componentes/AlertaMensaje.vue'
+import VentanaFlotante from '../componentes/VentanaFlotante.vue'
 
 const muebles = ref([])
 const categorias = ref([])
 const busqueda = ref('')
 const cargando = ref(false)
 const guardando = ref(false)
+const eliminandoId = ref(null)
 const modalRegistroAbierto = ref(false)
+const muebleEditandoId = ref(null)
+const muebleEditandoCodigo = ref('')
 
 const mensajeError = ref('')
 const mensajeExito = ref('')
+const errorModal = ref('')
+
+// Ventana flotante para confirmar eliminación de mueble (solo ADMIN)
+const ventanaConfirmacion = ref({
+  mostrar: false,
+  titulo: 'Eliminar Mueble',
+  mensaje: '',
+  muebleObjetivo: null
+})
 
 // Formulario de registro de mueble
 const formulario = ref({
@@ -83,7 +97,26 @@ async function cargarMuebles() {
   }
 }
 
+function reiniciarErroresModal() {
+  erroresValidacion.value = {
+    nombre: '',
+    categoria: '',
+    descripcion: '',
+    ancho: '',
+    alto: '',
+    profundidad: '',
+    material: '',
+    urlFoto: '',
+    precioUsd: '',
+    unidades: ''
+  }
+  errorModal.value = ''
+  errorCargaImagen.value = false
+}
+
 function abrirModalRegistro() {
+  muebleEditandoId.value = null
+  muebleEditandoCodigo.value = ''
   formulario.value = {
     nombre: '',
     categoria: categorias.value.length > 0 ? categorias.value[0] : '',
@@ -97,19 +130,33 @@ function abrirModalRegistro() {
     precioUsd: '',
     unidades: 1
   }
-  erroresValidacion.value = {
-    nombre: '',
-    categoria: '',
-    descripcion: '',
-    ancho: '',
-    alto: '',
-    profundidad: '',
-    material: '',
-    urlFoto: '',
-    precioUsd: '',
-    unidades: ''
+  reiniciarErroresModal()
+  modalRegistroAbierto.value = true
+  nextTick(() => {
+    enfocarCampo(inputNombreRef.value)
+  })
+}
+
+function abrirModalEdicion(mueble) {
+  const categoriaActual = mueble.categoria || ''
+  const categoriaEnLista = categorias.value.includes(categoriaActual)
+
+  muebleEditandoId.value = mueble.id
+  muebleEditandoCodigo.value = mueble.codigo || ''
+  formulario.value = {
+    nombre: mueble.nombre || '',
+    categoria: categoriaEnLista ? categoriaActual : (categoriaActual ? 'OTRA' : ''),
+    otraCategoria: categoriaEnLista ? '' : categoriaActual,
+    descripcion: mueble.descripcion || '',
+    ancho: mueble.dimensiones?.ancho ?? '',
+    alto: mueble.dimensiones?.alto ?? '',
+    profundidad: mueble.dimensiones?.profundidad ?? '',
+    material: mueble.material || '',
+    urlFoto: mueble.urlFoto || '',
+    precioUsd: mueble.precioUsd != null ? String(mueble.precioUsd) : '',
+    unidades: mueble.unidades ?? 0
   }
-  errorCargaImagen.value = false
+  reiniciarErroresModal()
   modalRegistroAbierto.value = true
   nextTick(() => {
     enfocarCampo(inputNombreRef.value)
@@ -118,6 +165,50 @@ function abrirModalRegistro() {
 
 function cerrarModalRegistro() {
   modalRegistroAbierto.value = false
+  muebleEditandoId.value = null
+  muebleEditandoCodigo.value = ''
+  errorModal.value = ''
+}
+
+function solicitarEliminacion(mueble) {
+  if (!sesion.esAdmin.value || eliminandoId.value) return
+  mensajeError.value = ''
+  mensajeExito.value = ''
+  ventanaConfirmacion.value = {
+    mostrar: true,
+    titulo: 'Eliminar Mueble',
+    mensaje: `¿Eliminar definitivamente «${mueble.nombre}» (${mueble.codigo}) del catálogo? Se quitará de los carritos activos sin afectar pedidos históricos.`,
+    muebleObjetivo: mueble
+  }
+}
+
+function cerrarConfirmacion() {
+  if (eliminandoId.value) return
+  ventanaConfirmacion.value.mostrar = false
+  ventanaConfirmacion.value.muebleObjetivo = null
+}
+
+async function confirmarEliminacion() {
+  const mueble = ventanaConfirmacion.value.muebleObjetivo
+  if (!mueble || eliminandoId.value) return
+
+  eliminandoId.value = mueble.id
+  mensajeError.value = ''
+  mensajeExito.value = ''
+
+  try {
+    await muebleServicio.eliminarMueble(mueble.id)
+    ventanaConfirmacion.value.mostrar = false
+    ventanaConfirmacion.value.muebleObjetivo = null
+    mensajeExito.value = `Mueble "${mueble.nombre}" (${mueble.codigo}) eliminado del inventario.`
+    await Promise.all([cargarCategorias(), cargarMuebles()])
+  } catch (error) {
+    ventanaConfirmacion.value.mostrar = false
+    ventanaConfirmacion.value.muebleObjetivo = null
+    mensajeError.value = extraerMensajeError(error, 'No se pudo eliminar el mueble.')
+  } finally {
+    eliminandoId.value = null
+  }
 }
 
 function cerrarConEscape() {
@@ -367,9 +458,15 @@ function validarFormulario() {
     }
   }
 
-  // Unidades (0 a 100000)
-  const uds = parseInt(formulario.value.unidades, 10)
-  if (isNaN(uds) || uds < 0 || uds > 100000) {
+  // Unidades (entero 0 a 100000)
+  const udsNumero = Number(formulario.value.unidades)
+  if (
+    formulario.value.unidades === '' ||
+    formulario.value.unidades === null ||
+    !Number.isInteger(udsNumero) ||
+    udsNumero < 0 ||
+    udsNumero > 100000
+  ) {
     erroresValidacion.value.unidades = 'El stock debe ser un entero entre 0 y 100.000 unidades.'
     valido = false
   }
@@ -383,6 +480,9 @@ async function guardarMueble() {
   guardando.value = true
   mensajeError.value = ''
   mensajeExito.value = ''
+  errorModal.value = ''
+
+  const esEdicion = Boolean(muebleEditandoId.value)
 
   try {
     const catFinal = formulario.value.categoria === 'OTRA'
@@ -404,15 +504,22 @@ async function guardarMueble() {
       unidades: parseInt(formulario.value.unidades, 10)
     }
 
-    const registrado = await muebleServicio.registrarMueble(payload)
-    mensajeExito.value = `¡Mueble "${registrado.nombre}" registrado exitosamente con código ${registrado.codigo}!`
+    if (esEdicion) {
+      const actualizado = await muebleServicio.editarMueble(muebleEditandoId.value, payload)
+      mensajeExito.value = `¡Mueble "${actualizado.nombre}" (${actualizado.codigo}) actualizado exitosamente!`
+    } else {
+      const registrado = await muebleServicio.registrarMueble(payload)
+      mensajeExito.value = `¡Mueble "${registrado.nombre}" registrado exitosamente con código ${registrado.codigo}!`
+    }
 
     cerrarModalRegistro()
     await Promise.all([cargarCategorias(), cargarMuebles()])
   } catch (error) {
-    mensajeError.value = extraerMensajeError(
+    errorModal.value = extraerMensajeError(
       error,
-      'No se pudo registrar el mueble. Revisa los datos ingresados.'
+      esEdicion
+        ? 'No se pudo actualizar el mueble. Revisa los datos ingresados.'
+        : 'No se pudo registrar el mueble. Revisa los datos ingresados.'
     )
   } finally {
     guardando.value = false
@@ -524,6 +631,7 @@ function formatearBs(valor) {
             <th>Precio USD</th>
             <th>Precio Bs.</th>
             <th>Stock</th>
+            <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
@@ -569,6 +677,27 @@ function formatearBs(valor) {
                 {{ m.unidades ?? 0 }} uds.
               </span>
             </td>
+            <td class="celda-acciones">
+              <div class="acciones-fila">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-xs"
+                  :disabled="eliminandoId === m.id"
+                  @click="abrirModalEdicion(m)"
+                >
+                  Editar
+                </button>
+                <button
+                  v-if="sesion.esAdmin.value"
+                  type="button"
+                  class="btn btn-outline btn-xs btn-peligro"
+                  :disabled="eliminandoId === m.id"
+                  @click="solicitarEliminacion(m)"
+                >
+                  {{ eliminandoId === m.id ? 'Eliminando...' : 'Eliminar' }}
+                </button>
+              </div>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -607,17 +736,69 @@ function formatearBs(valor) {
               <span class="precio-bs-movil">{{ formatearBs(m.precioBs) }}</span>
             </div>
           </div>
+
+          <div class="acciones-item-movil">
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              :disabled="eliminandoId === m.id"
+              @click="abrirModalEdicion(m)"
+            >
+              Editar
+            </button>
+            <button
+              v-if="sesion.esAdmin.value"
+              type="button"
+              class="btn btn-outline btn-sm btn-peligro"
+              :disabled="eliminandoId === m.id"
+              @click="solicitarEliminacion(m)"
+            >
+              {{ eliminandoId === m.id ? 'Eliminando...' : 'Eliminar' }}
+            </button>
+          </div>
         </article>
       </div>
 
       <div class="pie-tabla-info">
         <small class="texto-ayuda">
-          * Nota: Edición y eliminación de muebles reservadas para Sprint 2 según backlog oficial.
+          * Nota: El código de referencia (M-XXX) es inmutable. Al editar o eliminar muebles no se alteran los pedidos históricos ya registrados.
         </small>
       </div>
     </div>
 
-    <!-- MODAL: Registrar Mueble -->
+    <!-- MODAL: Confirmar Eliminación (solo ADMIN) -->
+    <VentanaFlotante
+      :mostrar="ventanaConfirmacion.mostrar"
+      :titulo="ventanaConfirmacion.titulo"
+      :mensaje="ventanaConfirmacion.mensaje"
+      tipo="error"
+      :cerrar-al-fondo="!eliminandoId"
+      :cerrar-con-escape="!eliminandoId"
+      @cerrar="cerrarConfirmacion"
+    >
+      <template #acciones>
+        <div class="acciones-modal-confirmacion">
+          <button
+            type="button"
+            class="btn btn-outline"
+            :disabled="Boolean(eliminandoId)"
+            @click="cerrarConfirmacion"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-peligro-solido"
+            :disabled="Boolean(eliminandoId)"
+            @click="confirmarEliminacion"
+          >
+            {{ eliminandoId ? 'Eliminando...' : 'Sí, Eliminar' }}
+          </button>
+        </div>
+      </template>
+    </VentanaFlotante>
+
+    <!-- MODAL: Registrar / Editar Mueble -->
     <div
       v-if="modalRegistroAbierto"
       class="superposicion-modal"
@@ -628,7 +809,9 @@ function formatearBs(valor) {
     >
       <div class="contenido-modal tarjeta">
         <div class="cabecera-modal">
-          <h2 id="titulo-modal">Registrar Nuevo Mueble</h2>
+          <h2 id="titulo-modal">
+            {{ muebleEditandoId ? `Editar Mueble (${muebleEditandoCodigo})` : 'Registrar Nuevo Mueble' }}
+          </h2>
           <button
             type="button"
             class="btn-cerrar-modal"
@@ -638,6 +821,13 @@ function formatearBs(valor) {
             &times;
           </button>
         </div>
+
+        <AlertaMensaje
+          v-if="errorModal"
+          tipo="error"
+          :mensaje="errorModal"
+          @cerrar="errorModal = ''"
+        />
 
         <p class="ayuda-teclado-modal">
           ⌨️ Navega entre los campos con las flechas <strong>↑ ↓</strong> (usa <strong>← →</strong> en Categoría, botones o bordes) y presiona <strong>Esc</strong> para cerrar.
@@ -895,7 +1085,7 @@ function formatearBs(valor) {
               :disabled="guardando"
             >
               <span v-if="guardando">Guardando en inventario...</span>
-              <span v-else>Guardar Mueble</span>
+              <span v-else>{{ muebleEditandoId ? 'Actualizar Mueble' : 'Guardar Mueble' }}</span>
             </button>
           </div>
         </form>
@@ -1037,6 +1227,61 @@ function formatearBs(valor) {
 .stock-cero {
   background-color: var(--color-error-fondo);
   color: var(--color-error);
+}
+
+.celda-acciones {
+  white-space: nowrap;
+}
+
+.acciones-fila {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.btn-xs {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.btn-peligro {
+  color: #B71C1C;
+  border-color: #E5A9A9;
+}
+
+.btn-peligro:hover:not(:disabled) {
+  background-color: #FDECEA;
+  border-color: #C62828;
+}
+
+.acciones-item-movil {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--color-borde);
+}
+
+.acciones-item-movil .btn {
+  flex: 1;
+}
+
+.acciones-modal-confirmacion {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.btn-peligro-solido {
+  background-color: #C62828;
+  color: #FFFFFF;
+  border: 1px solid #C62828;
+}
+
+.btn-peligro-solido:hover:not(:disabled) {
+  background-color: #A61B1B;
 }
 
 .pie-tabla-info {

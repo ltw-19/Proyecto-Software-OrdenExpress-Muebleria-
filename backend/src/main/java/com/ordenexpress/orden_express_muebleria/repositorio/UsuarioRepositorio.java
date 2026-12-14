@@ -105,6 +105,26 @@ public class UsuarioRepositorio {
         });
     }
 
+    /**
+     * Cambiar Contraseña (Sprint 2): reemplaza solo el hash de la clave. Bajo el mismo candado
+     * comprueba que el hash guardado siga siendo el que el servicio verificó (hashAnterior):
+     * si otra sesión cambió la clave entretanto, no se pisa ese cambio.
+     *
+     * @return true si se guardó; false si la cuenta no existe o su clave cambió mientras tanto.
+     */
+    public boolean actualizarClave(String id, String hashAnterior, String hashNuevo) {
+        return archivos.modificarLista(ARCHIVO, Usuario.class, lista -> {
+            int posicion = posicionDe(lista, id);
+            if (posicion < 0 || !lista.get(posicion).claveHash().equals(hashAnterior)) {
+                return false;
+            }
+            Usuario actual = lista.get(posicion);
+            lista.set(posicion, new Usuario(actual.id(), actual.nombre(), actual.apellido(), actual.correo(),
+                    hashNuevo, actual.telefono(), actual.direccion(), actual.rol(), actual.fechaCreacion()));
+            return true;
+        });
+    }
+
     private static int posicionDe(List<Usuario> lista, String id) {
         for (int i = 0; i < lista.size(); i++) {
             if (lista.get(i).id().equals(id)) {
