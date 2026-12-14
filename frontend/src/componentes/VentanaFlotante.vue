@@ -204,9 +204,12 @@ onUnmounted(() => {
             <h3 :id="idTitulo" class="titulo-flotante">
               {{ titulo }}
             </h3>
-            <p class="mensaje-flotante">
-              <slot>{{ mensaje }}</slot>
+            <p v-if="mensaje" class="mensaje-flotante">
+              {{ mensaje }}
             </p>
+            <div v-if="$slots.default" class="slot-contenido-flotante">
+              <slot />
+            </div>
           </div>
 
           <!-- Botón de acción -->
@@ -356,6 +359,14 @@ onUnmounted(() => {
   line-height: 1.55;
   margin: 0;
   word-break: break-word;
+}
+
+.slot-contenido-flotante {
+  width: 100%;
+}
+
+.mensaje-flotante + .slot-contenido-flotante {
+  margin-top: 0.9rem;
 }
 
 /* Pie con botón de confirmación */

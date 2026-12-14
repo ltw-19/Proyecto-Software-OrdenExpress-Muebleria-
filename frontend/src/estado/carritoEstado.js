@@ -45,7 +45,7 @@ export const carritoEstado = {
 
     cargando.value = true
     try {
-      const respuesta = await carritoServicio.consultarCarrito()
+      const respuesta = await carritoServicio.consultar()
       this.sincronizarConRespuesta(respuesta)
     } catch {
       // Si falla la consulta no rompemos la UI; se deja en estado limpio

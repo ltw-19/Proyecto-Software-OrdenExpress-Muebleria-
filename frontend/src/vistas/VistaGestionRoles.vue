@@ -14,9 +14,11 @@ onMounted(() => {
   cargarCuentas()
 })
 
-async function cargarCuentas() {
+async function cargarCuentas(limpiarError = true) {
   cargando.value = true
-  mensajeError.value = ''
+  if (limpiarError) {
+    mensajeError.value = ''
+  }
   try {
     cuentas.value = await cuentaServicio.listarCuentas()
   } catch (error) {
@@ -42,8 +44,8 @@ async function cambiarRolCuenta(cuenta, nuevoRol) {
     mensajeExito.value = `Se actualizó el rol de ${cuenta.nombre} ${cuenta.apellido} a ${nuevoRol}.`
   } catch (error) {
     mensajeError.value = extraerMensajeError(error, 'No se pudo actualizar el rol.')
-    // Revertir en caso de fallo volviendo a consultar la lista
-    await cargarCuentas()
+    // Revertir en caso de fallo volviendo a consultar la lista sin borrar el error
+    await cargarCuentas(false)
   } finally {
     cambiandoRolId.value = null
   }

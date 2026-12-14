@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { sesion } from '../estado/sesion.js'
 import { carritoServicio, extraerMensajeError } from '../servicios/carritoServicio.js'
@@ -13,6 +13,10 @@ const cargando = ref(false)
 const procesandoPedido = ref(false)
 const modificandoId = ref(null)
 const eliminandoId = ref(null)
+const imagenesRotas = ref({})
+const operacionEnCurso = computed(
+  () => Boolean(modificandoId.value) || Boolean(eliminandoId.value) || procesandoPedido.value
+)
 const mensajeError = ref('')
 const mensajeExito = ref('')
 
@@ -69,12 +73,11 @@ async function cambiarCantidad(item, delta) {
 
   modificandoId.value = item.idMueble
   mensajeError.value = ''
-  mensajeExito.value = ''
 
   try {
     carrito.value = await carritoServicio.modificarCantidad(item.idMueble, nuevaCantidad)
-    mensajeExito.value = `Cantidad de "${item.nombre}" actualizada a ${nuevaCantidad}.`
   } catch (error) {
+    mensajeExito.value = ''
     const estadoHttp = error?.response?.status
     if (estadoHttp === 409) {
       mensajeError.value = extraerMensajeError(
@@ -283,7 +286,13 @@ function formatoMoneda(valor) {
             class="fila-item"
           >
             <div class="foto-miniatura">
-              <img :src="item.urlFoto" :alt="item.nombre" />
+              <img
+                v-if="item.urlFoto && !imagenesRotas[item.idMueble]"
+                :src="item.urlFoto"
+                :alt="item.nombre"
+                @error="imagenesRotas[item.idMueble] = true"
+              />
+              <span v-else class="miniatura-fallback" aria-hidden="true">🪑</span>
             </div>
 
             <div class="info-item">
@@ -303,7 +312,7 @@ function formatoMoneda(valor) {
                 <button
                   type="button"
                   class="btn-cantidad"
-                  :disabled="modificandoId === item.idMueble || eliminandoId === item.idMueble || item.cantidad <= 1"
+                  :disabled="operacionEnCurso || item.cantidad <= 1"
                   title="Disminuir cantidad"
                   @click="cambiarCantidad(item, -1)"
                 >
@@ -313,7 +322,7 @@ function formatoMoneda(valor) {
                 <button
                   type="button"
                   class="btn-cantidad"
-                  :disabled="modificandoId === item.idMueble || eliminandoId === item.idMueble"
+                  :disabled="operacionEnCurso"
                   title="Aumentar cantidad"
                   @click="cambiarCantidad(item, 1)"
                 >
@@ -331,7 +340,7 @@ function formatoMoneda(valor) {
               <button
                 type="button"
                 class="btn-eliminar-item"
-                :disabled="eliminandoId === item.idMueble || modificandoId === item.idMueble"
+                :disabled="operacionEnCurso"
                 title="Eliminar este mueble del carrito"
                 @click="eliminarItem(item.idMueble)"
               >
@@ -444,7 +453,7 @@ function formatoMoneda(valor) {
             <button
               type="submit"
               class="btn btn-primario btn-bloque"
-              :disabled="procesandoPedido"
+              :disabled="operacionEnCurso"
             >
               <span v-if="procesandoPedido">Procesando pre-orden...</span>
               <span v-else>Confirmar y Registrar Pedido</span>
@@ -524,12 +533,19 @@ function formatoMoneda(valor) {
 }
 
 .foto-miniatura {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 75px;
   height: 65px;
   border-radius: var(--radio-control);
   overflow: hidden;
   background-color: var(--color-nogal-fondo);
   flex-shrink: 0;
+}
+
+.miniatura-fallback {
+  font-size: 1.5rem;
 }
 
 .foto-miniatura img {

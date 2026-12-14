@@ -61,9 +61,22 @@ export const pedidoServicio = {
    * @param {string} [numero='']
    */
   async descargarPreorden(id, numero = '') {
-    const respuesta = await api.get(`/api/pedidos/${id}/preorden`, {
-      responseType: 'blob'
-    })
+    let respuesta
+    try {
+      respuesta = await api.get(`/api/pedidos/${id}/preorden`, {
+        responseType: 'blob'
+      })
+    } catch (error) {
+      if (error.response?.data instanceof Blob) {
+        try {
+          const texto = await error.response.data.text()
+          error.response.data = JSON.parse(texto)
+        } catch {
+          // Si el cuerpo no es JSON válido, conservar la respuesta original
+        }
+      }
+      throw error
+    }
     const blob = new Blob([respuesta.data], { type: 'application/pdf' })
     const url = window.URL.createObjectURL(blob)
     const enlace = document.createElement('a')

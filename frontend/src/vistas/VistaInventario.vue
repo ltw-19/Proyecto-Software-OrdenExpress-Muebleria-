@@ -119,7 +119,7 @@ function abrirModalRegistro() {
   muebleEditandoCodigo.value = ''
   formulario.value = {
     nombre: '',
-    categoria: categorias.value.length > 0 ? categorias.value[0] : '',
+    categoria: categorias.value.length > 0 ? categorias.value[0] : 'OTRA',
     otraCategoria: '',
     descripcion: '',
     ancho: '',
@@ -363,10 +363,11 @@ function manejarTecladoFormulario(e) {
 
 // Convertir precio aceptando coma o punto a número con punto decimal
 function normalizarPrecio(str) {
-  if (!str) return null
+  if (str === null || str === undefined) return null
   const limpio = String(str).trim().replace(',', '.')
-  const num = parseFloat(limpio)
-  return isNaN(num) ? null : num
+  if (!/^\d+(\.\d+)?$/.test(limpio)) return null
+  const num = Number(limpio)
+  return Number.isFinite(num) ? num : null
 }
 
 function validarFormulario() {
@@ -445,17 +446,14 @@ function validarFormulario() {
   }
 
   // Precio USD (mayor a 0, máximo 2 decimales, punto decimal)
-  const precioNum = normalizarPrecio(formulario.value.precioUsd)
-  if (precioNum === null || precioNum <= 0) {
+  const textoPrecio = String(formulario.value.precioUsd ?? '').trim()
+  const precioNum = normalizarPrecio(textoPrecio)
+  if (/^\d+[.,]\d{3,}$/.test(textoPrecio)) {
+    erroresValidacion.value.precioUsd = 'El precio solo puede tener hasta 2 decimales.'
+    valido = false
+  } else if (!/^\d+([.,]\d{1,2})?$/.test(textoPrecio) || precioNum === null || precioNum <= 0) {
     erroresValidacion.value.precioUsd = 'El precio debe ser un número mayor a 0.'
     valido = false
-  } else {
-    // Validar máximo 2 decimales
-    const partes = String(formulario.value.precioUsd).replace(',', '.').split('.')
-    if (partes.length === 2 && partes[1].length > 2) {
-      erroresValidacion.value.precioUsd = 'El precio solo puede tener hasta 2 decimales.'
-      valido = false
-    }
   }
 
   // Unidades (entero 0 a 100000)
@@ -1155,7 +1153,7 @@ function formatearBs(valor) {
 
 .contenedor-tabla-inventario {
   padding: 0;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .tabla-inventario {
@@ -1245,12 +1243,14 @@ function formatearBs(valor) {
 }
 
 .btn-peligro {
+  background-color: transparent;
   color: #B71C1C;
   border-color: #E5A9A9;
 }
 
 .btn-peligro:hover:not(:disabled) {
   background-color: #FDECEA;
+  color: #B71C1C;
   border-color: #C62828;
 }
 

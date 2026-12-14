@@ -73,10 +73,10 @@ public class ConfiguracionSeguridad {
     @Bean
     public CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.origen}") String origenPermitido) {
         CorsConfiguration configuracion = new CorsConfiguration();
-        configuracion.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*", origenPermitido));
+        configuracion.setAllowedOrigins(List.of(origenPermitido));
         configuracion.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuracion.setAllowedHeaders(List.of("*"));
-        configuracion.setExposedHeaders(List.of("Authorization"));
+        configuracion.setExposedHeaders(List.of("Authorization", "Content-Disposition"));
         configuracion.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource fuente = new UrlBasedCorsConfigurationSource();

@@ -138,13 +138,13 @@ public class ResenaServicio {
             throw new ExcepcionNegocio(
                     HttpStatus.UNAUTHORIZED, "Tu sesión no es válida o expiró. Ingresa de nuevo.");
         }
+        if (rol != Rol.ADMIN && rol != Rol.CLIENTE) {
+            throw new ExcepcionNegocio(HttpStatus.FORBIDDEN,
+                    "No tienes permisos para eliminar reseñas.");
+        }
         String idLimpio = validarTextoObligatorio(idResena, "El id de la reseña es obligatorio.");
 
         resenaRepositorio.eliminar(idLimpio, resena -> {
-            if (rol == Rol.GESTOR) {
-                throw new ExcepcionNegocio(HttpStatus.FORBIDDEN,
-                        "No tienes permisos para eliminar reseñas.");
-            }
             if (rol == Rol.CLIENTE && !idUsuario.equals(resena.idUsuario())) {
                 throw new ExcepcionNegocio(HttpStatus.FORBIDDEN,
                         "No tienes permisos para eliminar esta reseña.");

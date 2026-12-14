@@ -358,7 +358,7 @@ function formatearFecha(isoString) {
       :titulo="`Ajuste en USD — ${pedidoAjuste?.numero || ''}`"
       mensaje="Ingresa un recargo positivo o descuento negativo en USD (hasta 2 decimales). El total resultante debe ser mayor a 0."
       :cerrar-al-fondo="false"
-      :cerrar-con-escape="true"
+      :cerrar-con-escape="!guardandoAjuste"
       @cerrar="cancelarAjuste"
     >
       <form class="formulario-ajuste-usd" @submit.prevent="guardarAjuste" novalidate>
@@ -582,7 +582,7 @@ function formatearFecha(isoString) {
                       title="Eliminar pedido"
                       @click="eliminarPedido(pedido)"
                     >
-                      🗑️
+                      🗑️ Eliminar
                     </button>
                   </template>
                 </div>
@@ -706,7 +706,7 @@ function formatearFecha(isoString) {
                 :disabled="procesandoId === pedido.id"
                 @click="eliminarPedido(pedido)"
               >
-                🗑️
+                🗑️ Eliminar
               </button>
             </div>
           </div>
@@ -790,7 +790,7 @@ function formatearFecha(isoString) {
 
 .contenedor-tabla-bandeja {
   padding: 0;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .tabla-bandeja {
@@ -885,10 +885,15 @@ function formatearFecha(isoString) {
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
-  transition: opacity 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
+}
+
+.btn-accion:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .btn-accion-detalle {
@@ -933,12 +938,14 @@ function formatearFecha(isoString) {
 
 .btn-accion-eliminar {
   background-color: transparent;
-  color: var(--color-texto-mutado);
-  font-size: 0.95rem;
+  color: #B71C1C;
+  border: 1px solid #E5A9A9;
 }
 
 .btn-accion-eliminar:hover:not(:disabled) {
-  color: var(--color-error);
+  background-color: #FDECEA;
+  color: #B71C1C;
+  border-color: #C62828;
 }
 
 .btn-xs {
