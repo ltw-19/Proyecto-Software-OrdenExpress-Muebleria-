@@ -13,7 +13,9 @@ import java.util.List;
  * items      : copia de los muebles del carrito con su precio CONGELADO al registrar.
  * tasaBcv    : tasa (Bs. por 1 USD) congelada al registrar. Si la tasa cambia después,
  *              este pedido conserva sus montos.
- * totalUsd   : suma de los subtotales en USD.
+ * ajusteUsd  : ajuste aplicado por el GESTOR en estado PENDIENTE (positivo recargo, negativo descuento).
+ *              En pedidos antiguos sin este campo se trata como 0.00.
+ * totalUsd   : suma de los subtotales en USD más ajusteUsd.
  * totalBs    : totalUsd × tasaBcv (se convierte el total, no se suman Bs. redondeados).
  * entrega    : datos de entrega (nombre, apellido, teléfono, dirección).
  * estado     : todo pedido nuevo nace PENDIENTE.
@@ -25,6 +27,7 @@ public record Pedido(
         String idUsuario,
         List<ItemPedido> items,
         BigDecimal tasaBcv,
+        BigDecimal ajusteUsd,
         BigDecimal totalUsd,
         BigDecimal totalBs,
         DatosEntrega entrega,

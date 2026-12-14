@@ -2,6 +2,7 @@ package com.ordenexpress.orden_express_muebleria.controlador;
 
 import com.ordenexpress.orden_express_muebleria.dto.AgregarItemCarritoSolicitud;
 import com.ordenexpress.orden_express_muebleria.dto.CarritoRespuesta;
+import com.ordenexpress.orden_express_muebleria.dto.ModificarItemCarritoSolicitud;
 import com.ordenexpress.orden_express_muebleria.seguridad.UsuarioAutenticado;
 import com.ordenexpress.orden_express_muebleria.servicio.CarritoServicio;
 import jakarta.validation.Valid;
@@ -13,11 +14,12 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Endpoints de Gestionar Carrito: Añadir ítem, Consultar y Eliminar ítem. */
+/** Endpoints de Gestionar Carrito: Añadir ítem, Consultar, Modificar ítem y Eliminar ítem. */
 @RestController
 @RequestMapping("/api/carrito")
 public class CarritoControlador {
@@ -47,6 +49,18 @@ public class CarritoControlador {
     public ResponseEntity<CarritoRespuesta> agregarItem(@AuthenticationPrincipal UsuarioAutenticado usuario,
                                                         @Valid @RequestBody AgregarItemCarritoSolicitud solicitud) {
         return ResponseEntity.status(HttpStatus.CREATED).body(carritoServicio.agregarItem(usuario.id(), solicitud));
+    }
+
+    /**
+     * PUT /api/carrito/items/{idMueble} → 200 con el carrito actualizado y totales recalculados.
+     * Solo CLIENTE. 409 "Stock insuficiente"; 404 si el mueble o ítem no existe.
+     */
+    @PutMapping("/items/{idMueble}")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public CarritoRespuesta modificarItem(@AuthenticationPrincipal UsuarioAutenticado usuario,
+                                          @PathVariable String idMueble,
+                                          @Valid @RequestBody ModificarItemCarritoSolicitud solicitud) {
+        return carritoServicio.modificarItem(usuario.id(), idMueble, solicitud);
     }
 
     /**

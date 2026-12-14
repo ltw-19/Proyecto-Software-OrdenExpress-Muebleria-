@@ -1,5 +1,6 @@
 package com.ordenexpress.orden_express_muebleria.servicio;
 
+import com.ordenexpress.orden_express_muebleria.dto.EditarPedidoSolicitud;
 import com.ordenexpress.orden_express_muebleria.dto.PedidoRespuesta;
 import com.ordenexpress.orden_express_muebleria.dto.RegistrarPedidoSolicitud;
 import com.ordenexpress.orden_express_muebleria.excepcion.ExcepcionAlmacenamiento;
@@ -34,13 +35,14 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Lógica de la épica Gestionar Pedido: Registrar Pedido (con Pre-orden en PDF y WhatsApp)
- * Consultar Pedido (lista, detalle y Aprobar/Rechazar del GESTOR) y Eliminar Pedido.
+ * Lógica de la épica Gestionar Pedido: Registrar Pedido (con Pre-orden en PDF y WhatsApp),
+ * Consultar Pedido (lista, detalle y Aprobar/Rechazar del GESTOR), Editar Pedido y Eliminar Pedido.
  */
 @Service
 public class PedidoServicio {
 
     private static final Logger registro = LoggerFactory.getLogger(PedidoServicio.class);
+    private static final BigDecimal AJUSTE_MAXIMO_ABS = new BigDecimal("9999999.99");
 
     private final PedidoRepositorio pedidoRepositorio;
     private final CarritoRepositorio carritoRepositorio;
@@ -92,7 +94,11 @@ public class PedidoServicio {
      * @param idUsuario id del cliente, tomado del token.
      */
     public PedidoRespuesta registrar(String idUsuario, RegistrarPedidoSolicitud solicitud) {
-        Pedido.DatosEntrega entrega = limpiarEntrega(solicitud);
+        if (solicitud == null) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, "Los datos de entrega son obligatorios.");
+        }
+        Pedido.DatosEntrega entrega = limpiarYValidarEntrega(
+                solicitud.nombre(), solicitud.apellido(), solicitud.telefono(), solicitud.direccion());
 
         AtomicReference<Pedido> pedidoGuardado = new AtomicReference<>();
         try {
@@ -213,6 +219,91 @@ public class PedidoServicio {
     }
 
     // ------------------------------------------------------------------
+    // Editar Pedido
+    // ------------------------------------------------------------------
+
+    /**
+     * Historia: EDITAR PEDIDO (CLIENTE dueño y GESTOR; solo en estado PENDIENTE).
+     * Algoritmo:
+     *  1. Verifica que venga el id del pedido y la solicitud → si no, 400.
+     *  2. Bajo el candado de pedidos.json busca el pedido → no existe: 404.
+     *  3. Si quien edita es CLIENTE y el pedido no es suyo → 403.
+     *     (El ADMIN no puede editar: lo bloquea @PreAuthorize en el controlador con 403.)
+     *  4. Verifica que el pedido esté en estado PENDIENTE → si está APROBADO o RECHAZADO, 409.
+     *  5. Nunca se editan ítems ni tasa congelada:
+     *       - CLIENTE: rechaza si envía ajusteUsd (403); limpia y valida datos de entrega
+     *         (nombre, apellido, teléfono, dirección) y los actualiza conservando ajusteUsd y totales.
+     *       - GESTOR: exige ajusteUsd (máximo 2 decimales); recalcula totalUsd = sumaSubtotalesUsd + ajusteUsd
+     *         (si totalUsd <= 0 → 400) y totalBs = totalUsd × tasaBcv congelada (2 decimales, HALF_UP).
+     *  6. Responde con el pedido actualizado (incluye ajusteUsd, totales y enlaceWhatsapp regenerado).
+     *
+     * @param idUsuario id de quien edita, tomado del token.
+     * @param rol       rol de quien edita (CLIENTE o GESTOR).
+     * @param idPedido  id del pedido a editar.
+     */
+    public PedidoRespuesta editar(String idUsuario, Rol rol, String idPedido, EditarPedidoSolicitud solicitud) {
+        String id = exigirId(idPedido);
+        if (solicitud == null) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, "Los datos de edición son obligatorios.");
+        }
+        if (rol != Rol.CLIENTE && rol != Rol.GESTOR) {
+            throw new ExcepcionNegocio(HttpStatus.FORBIDDEN, "No tienes permisos para editar pedidos.");
+        }
+
+        Pedido editado = pedidoRepositorio.actualizar(id, actual -> {
+            if (rol == Rol.CLIENTE && !idUsuario.equals(actual.idUsuario())) {
+                throw new ExcepcionNegocio(HttpStatus.FORBIDDEN, "No tienes permisos para editar este pedido.");
+            }
+            exigirPendiente(actual, "editar");
+
+            if (rol == Rol.CLIENTE) {
+                if (solicitud.ajusteUsd() != null) {
+                    throw new ExcepcionNegocio(HttpStatus.FORBIDDEN,
+                            "Solo el Gestor de Ventas puede modificar el ajuste del pedido.");
+                }
+                Pedido.DatosEntrega nuevaEntrega = limpiarYValidarEntrega(
+                        solicitud.nombre(), solicitud.apellido(), solicitud.telefono(), solicitud.direccion());
+                return new Pedido(
+                        actual.id(),
+                        actual.numero(),
+                        actual.idUsuario(),
+                        actual.items(),
+                        actual.tasaBcv(),
+                        ajusteNormalizado(actual.ajusteUsd()),
+                        actual.totalUsd(),
+                        actual.totalBs(),
+                        nuevaEntrega,
+                        actual.estado(),
+                        actual.timestamp());
+            }
+
+            BigDecimal ajuste = validarAjuste(solicitud.ajusteUsd());
+            BigDecimal sumaSubtotalesUsd = sumarSubtotalesUsd(actual);
+            BigDecimal nuevoTotalUsd = sumaSubtotalesUsd.add(ajuste).setScale(2, RoundingMode.HALF_UP);
+            if (nuevoTotalUsd.signum() <= 0) {
+                throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST,
+                        "El total del pedido debe ser mayor que cero.");
+            }
+            BigDecimal nuevoTotalBs = ConversionMonedaServicio.usdABolivares(nuevoTotalUsd, actual.tasaBcv());
+
+            return new Pedido(
+                    actual.id(),
+                    actual.numero(),
+                    actual.idUsuario(),
+                    actual.items(),
+                    actual.tasaBcv(),
+                    ajuste,
+                    nuevoTotalUsd,
+                    nuevoTotalBs,
+                    actual.entrega(),
+                    actual.estado(),
+                    actual.timestamp());
+        }).orElseThrow(() -> new ExcepcionNegocio(HttpStatus.NOT_FOUND, "El pedido no existe."));
+
+        return aRespuesta(editado);
+    }
+
+    // ------------------------------------------------------------------
     // Eliminar Pedido
     // ------------------------------------------------------------------
 
@@ -320,29 +411,74 @@ public class PedidoServicio {
                 m.material(), m.urlFoto(), m.precioUsd(), unidades);
     }
 
-    /** Copia del pedido con otro estado. Todo lo demás (montos, tasa, timestamp) queda igual. */
+    /** Copia del pedido con otro estado. Todo lo demás (montos, ajuste, tasa, timestamp) queda igual. */
     private static Pedido conEstado(Pedido p, EstadoPedido estado) {
-        return new Pedido(p.id(), p.numero(), p.idUsuario(), p.items(), p.tasaBcv(), p.totalUsd(),
-                p.totalBs(), p.entrega(), estado, p.timestamp());
+        return new Pedido(p.id(), p.numero(), p.idUsuario(), p.items(), p.tasaBcv(),
+                ajusteNormalizado(p.ajusteUsd()), p.totalUsd(), p.totalBs(), p.entrega(), estado, p.timestamp());
     }
 
     // ------------------------------------------------------------------
     // Utilidades
     // ------------------------------------------------------------------
 
-    private static Pedido.DatosEntrega limpiarEntrega(RegistrarPedidoSolicitud solicitud) {
-        if (solicitud == null) {
-            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, "Los datos de entrega son obligatorios.");
+    private static Pedido.DatosEntrega limpiarYValidarEntrega(String nombre, String apellido,
+                                                              String telefono, String direccion) {
+        String nom = exigirTexto(nombre, "El nombre es obligatorio.", 100,
+                "El nombre admite máximo 100 caracteres.");
+        String ape = exigirTexto(apellido, "El apellido es obligatorio.", 100,
+                "El apellido admite máximo 100 caracteres.");
+        String tel = exigirTexto(telefono, "El teléfono es obligatorio.", 16,
+                "El teléfono debe tener entre 10 y 15 dígitos (puede iniciar con +).");
+        if (!tel.matches("^\\+?[0-9]{10,15}$")) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST,
+                    "El teléfono debe tener entre 10 y 15 dígitos (puede iniciar con +).");
         }
-        return new Pedido.DatosEntrega(
-                recortar(solicitud.nombre()),
-                recortar(solicitud.apellido()),
-                recortar(solicitud.telefono()),
-                recortar(solicitud.direccion()));
+        String dir = exigirTexto(direccion, "La dirección de entrega es obligatoria.", 200,
+                "La dirección admite máximo 200 caracteres.");
+        return new Pedido.DatosEntrega(nom, ape, tel, dir);
     }
 
-    private static String recortar(String texto) {
-        return texto == null ? null : texto.trim();
+    private static String exigirTexto(String valor, String mensajeVacio, int maximo, String mensajeLargo) {
+        String limpio = valor == null ? "" : valor.trim();
+        if (limpio.isEmpty()) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, mensajeVacio);
+        }
+        if (limpio.length() > maximo) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, mensajeLargo);
+        }
+        return limpio;
+    }
+
+    private static BigDecimal validarAjuste(BigDecimal ajusteUsd) {
+        if (ajusteUsd == null) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, "El ajuste en USD es obligatorio.");
+        }
+        if (ajusteUsd.stripTrailingZeros().scale() > 2) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST,
+                    "El ajuste en USD admite máximo 2 decimales y 7 enteros.");
+        }
+        BigDecimal ajuste = ajusteUsd.setScale(2, RoundingMode.HALF_UP);
+        if (ajuste.abs().compareTo(AJUSTE_MAXIMO_ABS) > 0) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST,
+                    "El ajuste en USD admite máximo 2 decimales y 7 enteros.");
+        }
+        return ajuste;
+    }
+
+    private static BigDecimal sumarSubtotalesUsd(Pedido pedido) {
+        BigDecimal suma = BigDecimal.ZERO;
+        if (pedido.items() != null) {
+            for (Pedido.ItemPedido item : pedido.items()) {
+                suma = suma.add(item.subtotalUsd());
+            }
+        }
+        return suma.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal ajusteNormalizado(BigDecimal ajusteUsd) {
+        return ajusteUsd == null
+                ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
+                : ajusteUsd.setScale(2, RoundingMode.HALF_UP);
     }
 
     /**
@@ -403,12 +539,13 @@ public class PedidoServicio {
         for (Pedido.ItemPedido item : items) {
             suma = suma.add(item.subtotalUsd());
         }
+        BigDecimal ajusteCero = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         BigDecimal totalUsd = suma.setScale(2, RoundingMode.HALF_UP);
         BigDecimal totalBs = ConversionMonedaServicio.usdABolivares(totalUsd, tasa);
 
         String id = UUID.randomUUID().toString();
         return pedidoRepositorio.agregarConNumeroNuevo(numero -> new Pedido(
-                id, numero, idUsuario, List.copyOf(items), tasa, totalUsd, totalBs,
+                id, numero, idUsuario, List.copyOf(items), tasa, ajusteCero, totalUsd, totalBs,
                 entrega, EstadoPedido.PENDIENTE, Instant.now()));
     }
 
@@ -453,6 +590,7 @@ public class PedidoServicio {
                 pedido.timestamp(),
                 pedido.items(),
                 pedido.tasaBcv(),
+                ajusteNormalizado(pedido.ajusteUsd()),
                 pedido.totalUsd(),
                 pedido.totalBs(),
                 pedido.entrega(),
@@ -481,6 +619,11 @@ public class PedidoServicio {
             mensaje.append("- ").append(item.cantidad()).append(" x ").append(item.nombre())
                     .append(" (").append(item.codigo()).append("): USD ")
                     .append(formato.format(item.subtotalUsd())).append('\n');
+        }
+        BigDecimal ajuste = ajusteNormalizado(pedido.ajusteUsd());
+        if (ajuste.compareTo(BigDecimal.ZERO) != 0) {
+            String signo = ajuste.signum() > 0 ? "+" : "";
+            mensaje.append("Ajuste USD: ").append(signo).append(formato.format(ajuste)).append('\n');
         }
         mensaje.append("Total: USD ").append(formato.format(pedido.totalUsd()))
                 .append(" / Bs. ").append(formato.format(pedido.totalBs())).append('\n')

@@ -7,8 +7,24 @@ import VentanaFlotante from '../componentes/VentanaFlotante.vue'
 const pedidos = ref([])
 const cargando = ref(false)
 const eliminandoId = ref(null)
+const guardandoEntrega = ref(false)
 const mensajeError = ref('')
 const mensajeExito = ref('')
+
+// Estado para editar datos de entrega de un pedido PENDIENTE
+const pedidoEditando = ref(null)
+const formularioEntrega = ref({
+  nombre: '',
+  apellido: '',
+  telefono: '',
+  direccion: ''
+})
+const erroresEntrega = ref({
+  nombre: '',
+  apellido: '',
+  telefono: '',
+  direccion: ''
+})
 
 // Ventana flotante para confirmar eliminación y mostrar resultados
 const ventana = ref({
@@ -46,6 +62,95 @@ async function cargarPedidos() {
     pedidos.value = []
   } finally {
     cargando.value = false
+  }
+}
+
+function limpiarTelefono(tel) {
+  return (tel || '').replace(/[\s\-\(\)]/g, '')
+}
+
+function abrirEdicionEntrega(pedido) {
+  if (pedido.estado !== 'PENDIENTE') {
+    mensajeError.value = 'Solo puedes editar los datos de entrega de pedidos en estado PENDIENTE.'
+    return
+  }
+  pedidoEditando.value = pedido
+  formularioEntrega.value = {
+    nombre: pedido.entrega?.nombre || '',
+    apellido: pedido.entrega?.apellido || '',
+    telefono: pedido.entrega?.telefono || '',
+    direccion: pedido.entrega?.direccion || ''
+  }
+  erroresEntrega.value = { nombre: '', apellido: '', telefono: '', direccion: '' }
+  mensajeError.value = ''
+  mensajeExito.value = ''
+}
+
+function cancelarEdicionEntrega() {
+  pedidoEditando.value = null
+  erroresEntrega.value = { nombre: '', apellido: '', telefono: '', direccion: '' }
+}
+
+function validarFormularioEntrega() {
+  let valido = true
+  erroresEntrega.value = { nombre: '', apellido: '', telefono: '', direccion: '' }
+
+  if (!formularioEntrega.value.nombre.trim()) {
+    erroresEntrega.value.nombre = 'El nombre es obligatorio.'
+    valido = false
+  }
+
+  if (!formularioEntrega.value.apellido.trim()) {
+    erroresEntrega.value.apellido = 'El apellido es obligatorio.'
+    valido = false
+  }
+
+  const telLimpio = limpiarTelefono(formularioEntrega.value.telefono)
+  if (!telLimpio) {
+    erroresEntrega.value.telefono = 'El teléfono es obligatorio.'
+    valido = false
+  } else if (!/^\+?[0-9]{10,15}$/.test(telLimpio)) {
+    erroresEntrega.value.telefono = 'El teléfono debe tener entre 10 y 15 dígitos.'
+    valido = false
+  }
+
+  if (!formularioEntrega.value.direccion.trim()) {
+    erroresEntrega.value.direccion = 'La dirección de entrega es obligatoria.'
+    valido = false
+  } else if (formularioEntrega.value.direccion.trim().length > 200) {
+    erroresEntrega.value.direccion = 'La dirección no puede exceder los 200 caracteres.'
+    valido = false
+  }
+
+  return valido
+}
+
+async function guardarEdicionEntrega() {
+  if (!pedidoEditando.value || !validarFormularioEntrega()) return
+
+  guardandoEntrega.value = true
+  mensajeError.value = ''
+  mensajeExito.value = ''
+
+  try {
+    const payload = {
+      nombre: formularioEntrega.value.nombre.trim(),
+      apellido: formularioEntrega.value.apellido.trim(),
+      telefono: limpiarTelefono(formularioEntrega.value.telefono),
+      direccion: formularioEntrega.value.direccion.trim()
+    }
+    const actualizado = await pedidoServicio.editarEntrega(pedidoEditando.value.id, payload)
+    const idx = pedidos.value.findIndex((p) => p.id === pedidoEditando.value.id)
+    if (idx !== -1) {
+      pedidos.value[idx] = actualizado
+    }
+    const numeroPedido = pedidoEditando.value.numero
+    pedidoEditando.value = null
+    mensajeExito.value = `Datos de entrega del pedido ${numeroPedido} actualizados correctamente.`
+  } catch (error) {
+    mensajeError.value = extraerMensajeError(error, 'No se pudieron actualizar los datos de entrega.')
+  } finally {
+    guardandoEntrega.value = false
   }
 }
 
@@ -167,6 +272,109 @@ function formatearFecha(isoString) {
       </template>
     </VentanaFlotante>
 
+    <!-- Modal / Ventana para editar datos de entrega en pedidos PENDIENTE -->
+    <VentanaFlotante
+      :mostrar="!!pedidoEditando"
+      tipo="info"
+      :titulo="`Editar Datos de Entrega — ${pedidoEditando?.numero || ''}`"
+      mensaje="Solo se pueden modificar los datos de entrega mientras el pedido esté en estado PENDIENTE."
+      :cerrar-al-fondo="false"
+      :cerrar-con-escape="true"
+      @cerrar="cancelarEdicionEntrega"
+    >
+      <form class="formulario-edicion-entrega" @submit.prevent="guardarEdicionEntrega" novalidate>
+        <div class="grupo-campo">
+          <label for="edit-entrega-nombre" class="etiqueta">
+            Nombre <span class="requerido">*</span>
+          </label>
+          <input
+            id="edit-entrega-nombre"
+            v-model="formularioEntrega.nombre"
+            type="text"
+            class="campo-texto"
+            :class="{ 'con-error': erroresEntrega.nombre }"
+            required
+          />
+          <span v-if="erroresEntrega.nombre" class="texto-error">
+            {{ erroresEntrega.nombre }}
+          </span>
+        </div>
+
+        <div class="grupo-campo">
+          <label for="edit-entrega-apellido" class="etiqueta">
+            Apellido <span class="requerido">*</span>
+          </label>
+          <input
+            id="edit-entrega-apellido"
+            v-model="formularioEntrega.apellido"
+            type="text"
+            class="campo-texto"
+            :class="{ 'con-error': erroresEntrega.apellido }"
+            required
+          />
+          <span v-if="erroresEntrega.apellido" class="texto-error">
+            {{ erroresEntrega.apellido }}
+          </span>
+        </div>
+
+        <div class="grupo-campo">
+          <label for="edit-entrega-telefono" class="etiqueta">
+            Teléfono <span class="requerido">*</span>
+          </label>
+          <input
+            id="edit-entrega-telefono"
+            v-model="formularioEntrega.telefono"
+            type="tel"
+            class="campo-texto"
+            :class="{ 'con-error': erroresEntrega.telefono }"
+            required
+          />
+          <span v-if="erroresEntrega.telefono" class="texto-error">
+            {{ erroresEntrega.telefono }}
+          </span>
+        </div>
+
+        <div class="grupo-campo">
+          <label for="edit-entrega-direccion" class="etiqueta">
+            Dirección <span class="requerido">*</span>
+          </label>
+          <textarea
+            id="edit-entrega-direccion"
+            v-model="formularioEntrega.direccion"
+            rows="2"
+            maxlength="200"
+            class="campo-area"
+            :class="{ 'con-error': erroresEntrega.direccion }"
+            required
+          ></textarea>
+          <span v-if="erroresEntrega.direccion" class="texto-error">
+            {{ erroresEntrega.direccion }}
+          </span>
+        </div>
+      </form>
+
+      <template #acciones>
+        <div class="acciones-confirmacion">
+          <button
+            type="button"
+            class="btn btn-secundario"
+            :disabled="guardandoEntrega"
+            @click="cancelarEdicionEntrega"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-primario"
+            :disabled="guardandoEntrega"
+            @click="guardarEdicionEntrega"
+          >
+            {{ guardandoEntrega ? 'Guardando...' : 'Guardar Cambios' }}
+          </button>
+        </div>
+      </template>
+    </VentanaFlotante>
+
     <AlertaMensaje
       v-if="mensajeError"
       tipo="error"
@@ -259,6 +467,12 @@ function formatearFecha(isoString) {
           </div>
 
           <div class="bloque-totales">
+            <div v-if="pedido.ajusteUsd != null && Number(pedido.ajusteUsd) !== 0" class="fila-ajuste-usd">
+              <span>Ajuste USD:</span>
+              <strong>
+                {{ Number(pedido.ajusteUsd) > 0 ? '+' : '' }}$ {{ formatoMoneda(pedido.ajusteUsd) }}
+              </strong>
+            </div>
             <div class="fila-total-usd">
               <span>Total USD:</span>
               <strong>$ {{ formatoMoneda(pedido.totalUsd) }}</strong>
@@ -292,16 +506,24 @@ function formatearFecha(isoString) {
             </button>
           </div>
 
-          <!-- REGLA DE NEGOCIO: El CLIENTE solo puede eliminar pedidos en estado PENDIENTE -->
-          <button
-            v-if="pedido.estado === 'PENDIENTE'"
-            type="button"
-            class="btn btn-peligro btn-sm"
-            :disabled="eliminandoId === pedido.id"
-            @click="eliminarPedido(pedido)"
-          >
-            🗑️ Eliminar Pedido
-          </button>
+          <div v-if="pedido.estado === 'PENDIENTE'" class="acciones-pendiente-cliente">
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              :disabled="eliminandoId === pedido.id"
+              @click="abrirEdicionEntrega(pedido)"
+            >
+              ✏️ Editar entrega
+            </button>
+            <button
+              type="button"
+              class="btn btn-peligro btn-sm"
+              :disabled="eliminandoId === pedido.id"
+              @click="eliminarPedido(pedido)"
+            >
+              🗑️ Eliminar Pedido
+            </button>
+          </div>
         </div>
       </article>
     </div>
@@ -472,6 +694,14 @@ function formatearFecha(isoString) {
   gap: 0.25rem;
 }
 
+.fila-ajuste-usd {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  font-size: 0.9rem;
+  color: var(--color-nogal-secundario);
+}
+
 .fila-total-usd {
   display: flex;
   gap: 0.75rem;
@@ -506,7 +736,8 @@ function formatearFecha(isoString) {
   padding-top: 0.85rem;
 }
 
-.acciones-documento {
+.acciones-documento,
+.acciones-pendiente-cliente {
   display: flex;
   gap: 0.6rem;
   flex-wrap: wrap;
@@ -515,6 +746,14 @@ function formatearFecha(isoString) {
 .btn-sm {
   padding: 0.45rem 0.85rem;
   font-size: 0.85rem;
+}
+
+.formulario-edicion-entrega {
+  text-align: left;
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
 @media (max-width: 768px) {

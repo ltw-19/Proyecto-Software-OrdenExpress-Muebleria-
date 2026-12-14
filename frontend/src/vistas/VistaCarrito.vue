@@ -11,6 +11,7 @@ const router = useRouter()
 const carrito = ref(null)
 const cargando = ref(false)
 const procesandoPedido = ref(false)
+const modificandoId = ref(null)
 const eliminandoId = ref(null)
 const mensajeError = ref('')
 const mensajeExito = ref('')
@@ -59,6 +60,35 @@ async function cargarCarrito() {
     carrito.value = null
   } finally {
     cargando.value = false
+  }
+}
+
+async function cambiarCantidad(item, delta) {
+  const nuevaCantidad = (item.cantidad ?? 1) + delta
+  if (nuevaCantidad < 1) return
+
+  modificandoId.value = item.idMueble
+  mensajeError.value = ''
+  mensajeExito.value = ''
+
+  try {
+    carrito.value = await carritoServicio.modificarCantidad(item.idMueble, nuevaCantidad)
+    mensajeExito.value = `Cantidad de "${item.nombre}" actualizada a ${nuevaCantidad}.`
+  } catch (error) {
+    const estadoHttp = error?.response?.status
+    if (estadoHttp === 409) {
+      mensajeError.value = extraerMensajeError(
+        error,
+        'Stock insuficiente para la cantidad solicitada.'
+      )
+    } else {
+      mensajeError.value = extraerMensajeError(
+        error,
+        'No se pudo actualizar la cantidad del ítem.'
+      )
+    }
+  } finally {
+    modificandoId.value = null
   }
 }
 
@@ -131,7 +161,6 @@ async function registrarPedido() {
 
     const respuesta = await pedidoServicio.registrar(payload)
     pedidoCreado.value = respuesta
-    // Actualizamos el carrito local ya que el backend lo vacía al registrar
     carritoServicio.actualizarContador(0)
     carrito.value = null
   } catch (error) {
@@ -243,7 +272,7 @@ function formatoMoneda(valor) {
 
     <!-- Estado: Carrito con Ítems -->
     <div v-else class="cuadricula-carrito">
-      <!-- Columna izquierda: Lista de Ítems (Solo lectura de cantidad) -->
+      <!-- Columna izquierda: Lista de Ítems -->
       <section class="tarjeta seccion-items">
         <h2 class="subtitulo-seccion">Ítems Seleccionados ({{ carrito.cantidadItems }})</h2>
 
@@ -270,8 +299,27 @@ function formatoMoneda(valor) {
 
             <div class="cantidad-item">
               <span class="etiqueta-cantidad">Cantidad:</span>
-              <!-- REGLA DE NEGOCIO: Cantidad de SOLO LECTURA (sin botones - / +) -->
-              <span class="cifra-cantidad">{{ item.cantidad }}</span>
+              <div class="controles-cantidad">
+                <button
+                  type="button"
+                  class="btn-cantidad"
+                  :disabled="modificandoId === item.idMueble || eliminandoId === item.idMueble || item.cantidad <= 1"
+                  title="Disminuir cantidad"
+                  @click="cambiarCantidad(item, -1)"
+                >
+                  −
+                </button>
+                <span class="cifra-cantidad">{{ item.cantidad }}</span>
+                <button
+                  type="button"
+                  class="btn-cantidad"
+                  :disabled="modificandoId === item.idMueble || eliminandoId === item.idMueble"
+                  title="Aumentar cantidad"
+                  @click="cambiarCantidad(item, 1)"
+                >
+                  +
+                </button>
+              </div>
             </div>
 
             <div class="subtotales-item">
@@ -283,7 +331,7 @@ function formatoMoneda(valor) {
               <button
                 type="button"
                 class="btn-eliminar-item"
-                :disabled="eliminandoId === item.idMueble"
+                :disabled="eliminandoId === item.idMueble || modificandoId === item.idMueble"
                 title="Eliminar este mueble del carrito"
                 @click="eliminarItem(item.idMueble)"
               >
@@ -531,7 +579,7 @@ function formatoMoneda(valor) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.3rem;
   padding: 0 0.5rem;
 }
 
@@ -540,9 +588,47 @@ function formatoMoneda(valor) {
   color: var(--color-texto-mutado);
 }
 
+.controles-cantidad {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-control);
+  padding: 0.15rem 0.3rem;
+  background-color: #FFFFFF;
+}
+
+.btn-cantidad {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--color-nogal-claro);
+  background-color: var(--color-nogal-fondo);
+  color: var(--color-nogal-primario);
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease;
+}
+
+.btn-cantidad:hover:not(:disabled) {
+  background-color: var(--color-nogal-claro);
+}
+
+.btn-cantidad:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .cifra-cantidad {
   font-weight: 700;
-  font-size: 1.1rem;
+  font-size: 1rem;
+  min-width: 1.5rem;
+  text-align: center;
   color: var(--color-nogal-primario);
 }
 

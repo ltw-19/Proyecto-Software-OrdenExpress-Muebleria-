@@ -21,6 +21,7 @@ public record PedidoRespuesta(
         Instant timestamp,
         List<Pedido.ItemPedido> items,
         BigDecimal tasaBcv,
+        BigDecimal ajusteUsd,
         BigDecimal totalUsd,
         BigDecimal totalBs,
         Pedido.DatosEntrega entrega,

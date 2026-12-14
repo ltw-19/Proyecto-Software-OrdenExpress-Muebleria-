@@ -94,6 +94,15 @@ public class PreordenPdfServicio {
 
             Paragraph totales = new Paragraph();
             totales.setAlignment(Element.ALIGN_RIGHT);
+            BigDecimal ajuste = pedido.ajusteUsd() == null
+                    ? BigDecimal.ZERO
+                    : pedido.ajusteUsd().setScale(2, RoundingMode.HALF_UP);
+            if (ajuste.compareTo(BigDecimal.ZERO) != 0) {
+                BigDecimal subtotalMuebles = pedido.totalUsd().subtract(ajuste).setScale(2, RoundingMode.HALF_UP);
+                totales.add(new Phrase("Subtotal muebles USD: " + monto(subtotalMuebles) + "\n", normal));
+                String signo = ajuste.signum() > 0 ? "+" : "";
+                totales.add(new Phrase("Ajuste USD: " + signo + monto(ajuste) + "\n", normal));
+            }
             totales.add(new Phrase("Total USD: " + monto(pedido.totalUsd()) + "\n", negrita));
             totales.add(new Phrase("Total Bs.: " + monto(pedido.totalBs()) + "\n", negrita));
             totales.add(new Phrase("Tasa aplicada: Bs. " + monto(pedido.tasaBcv()) + " por USD", normal));

@@ -33,6 +33,28 @@ export const pedidoServicio = {
   },
 
   /**
+   * Editar datos de entrega de un pedido propio en estado PENDIENTE (CLIENTE).
+   * PUT /api/pedidos/{id}
+   * @param {string} id
+   * @param {{nombre: string, apellido: string, telefono: string, direccion: string}} datosEntrega
+   */
+  async editarEntrega(id, datosEntrega) {
+    const respuesta = await api.put(`/api/pedidos/${id}`, datosEntrega)
+    return respuesta.data
+  },
+
+  /**
+   * Aplicar o modificar ajuste en USD a un pedido en estado PENDIENTE (GESTOR).
+   * PUT /api/pedidos/{id}
+   * @param {string} id
+   * @param {number} ajusteUsd
+   */
+  async editarAjuste(id, ajusteUsd) {
+    const respuesta = await api.put(`/api/pedidos/${id}`, { ajusteUsd })
+    return respuesta.data
+  },
+
+  /**
    * Descargar el archivo PDF de la Pre-orden oficial.
    * GET /api/pedidos/{id}/preorden
    * @param {string} id

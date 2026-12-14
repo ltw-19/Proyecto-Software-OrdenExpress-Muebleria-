@@ -2,6 +2,7 @@ package com.ordenexpress.orden_express_muebleria.servicio;
 
 import com.ordenexpress.orden_express_muebleria.dto.AgregarItemCarritoSolicitud;
 import com.ordenexpress.orden_express_muebleria.dto.CarritoRespuesta;
+import com.ordenexpress.orden_express_muebleria.dto.ModificarItemCarritoSolicitud;
 import com.ordenexpress.orden_express_muebleria.excepcion.ExcepcionNegocio;
 import com.ordenexpress.orden_express_muebleria.modelo.Carrito;
 import com.ordenexpress.orden_express_muebleria.modelo.Mueble;
@@ -18,7 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Lógica de la épica Gestionar Carrito: Añadir ítem, Consultar y Eliminar ítem. */
+/** Lógica de la épica Gestionar Carrito: Añadir ítem, Consultar, Modificar ítem y Eliminar ítem. */
 @Service
 public class CarritoServicio {
 
@@ -50,35 +51,52 @@ public class CarritoServicio {
      *  3. Si la cantidad pedida es mayor que las unidades en stock → 409 "Stock insuficiente".
      *     (El stock NO se descuenta aquí: se descuenta cuando el GESTOR aprueba el pedido.)
      *  4. Pide al repositorio que añada el ítem al carrito del usuario (lo crea si no existe),
-     *     bajo un candado. Si el mueble ya estaba en el carrito → 409 (no hay − / +: eso es Sprint 2).
+     *     bajo un candado. Si el mueble ya estaba en el carrito → 409 (la cantidad se cambia con Modificar ítem).
      *  5. Responde con el carrito completo y sus montos calculados con los precios actuales y la tasa BCV.
      *
      * @param idUsuario id del cliente, tomado del token.
      */
     public CarritoRespuesta agregarItem(String idUsuario, AgregarItemCarritoSolicitud solicitud) {
-        // 1. Verificar datos (antes de tocar el stock).
-        if (solicitud == null || solicitud.idMueble() == null || solicitud.idMueble().isBlank()) {
-            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, "El mueble es obligatorio.");
-        }
+        String idMueble = exigirIdMueble(solicitud == null ? null : solicitud.idMueble());
         int cantidad = validarCantidad(solicitud.cantidad());
-        String idMueble = solicitud.idMueble().trim();
-
-        Mueble mueble = muebleRepositorio.buscarPorId(idMueble)
-                .orElseThrow(() -> new ExcepcionNegocio(HttpStatus.NOT_FOUND, "El mueble no existe."));
-
-        int stock = mueble.unidades() == null ? 0 : mueble.unidades();
-        if (cantidad > stock) {
-            throw new ExcepcionNegocio(HttpStatus.CONFLICT, "Stock insuficiente");
-        }
+        validarStockDisponible(idMueble, cantidad);
 
         var resultado = carritoRepositorio.agregarItemSiNoExiste(
                 idUsuario, new Carrito.ItemCarrito(idMueble, cantidad, Instant.now()));
 
         if (resultado.estado() == CarritoRepositorio.ResultadoAgregar.Estado.YA_EXISTE) {
             throw new ExcepcionNegocio(HttpStatus.CONFLICT,
-                    "Este mueble ya está en tu carrito. Elimínalo para añadirlo con otra cantidad.");
+                    "Este mueble ya está en tu carrito. Modifica la cantidad desde tu carrito.");
         }
         return aRespuesta(resultado.carrito());
+    }
+
+    // ------------------------------------------------------------------
+    // Modificar ítem del Carrito
+    // ------------------------------------------------------------------
+
+    /**
+     * Historia: MODIFICAR ÍTEM DEL CARRITO (CLIENTE).
+     * Algoritmo:
+     *  1. Verifica los datos: idMueble no vacío y cantidad no nula, entera, entre 1 y 100000 → si no, 400.
+     *  2. Busca el mueble en muebles.json; si no existe → 404.
+     *  3. Si la nueva cantidad supera las unidades en stock → 409 "Stock insuficiente".
+     *     (El stock NO se descuenta aquí: solo se descuenta cuando el GESTOR aprueba el pedido.)
+     *  4. Pide al repositorio actualizar la cantidad del ítem en el carrito del usuario (bajo candado).
+     *     Si el usuario no tiene carrito o ese mueble no está en él → 404.
+     *  5. Responde con el carrito actualizado y los montos recalculados con precios actuales y tasa BCV.
+     *
+     * @param idUsuario id del cliente, tomado del token.
+     * @param idMueble  id (UUID) del mueble a modificar, tomado de la URL.
+     */
+    public CarritoRespuesta modificarItem(String idUsuario, String idMueble, ModificarItemCarritoSolicitud solicitud) {
+        String id = exigirIdMueble(idMueble);
+        int cantidad = validarCantidad(solicitud == null ? null : solicitud.cantidad());
+        validarStockDisponible(id, cantidad);
+
+        Carrito actualizado = carritoRepositorio.modificarCantidadItem(idUsuario, id, cantidad)
+                .orElseThrow(() -> new ExcepcionNegocio(HttpStatus.NOT_FOUND, "Este mueble no está en tu carrito."));
+        return aRespuesta(actualizado);
     }
 
     // ------------------------------------------------------------------
@@ -122,10 +140,8 @@ public class CarritoServicio {
      * @param idMueble  id (UUID) del mueble a quitar, tomado de la URL.
      */
     public CarritoRespuesta eliminarItem(String idUsuario, String idMueble) {
-        if (idMueble == null || idMueble.isBlank()) {
-            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, "El mueble es obligatorio.");
-        }
-        Carrito actualizado = carritoRepositorio.eliminarItem(idUsuario, idMueble.trim())
+        String id = exigirIdMueble(idMueble);
+        Carrito actualizado = carritoRepositorio.eliminarItem(idUsuario, id)
                 .orElseThrow(() -> new ExcepcionNegocio(HttpStatus.NOT_FOUND, "Este mueble no está en tu carrito."));
         return aRespuesta(actualizado);
     }
@@ -133,6 +149,23 @@ public class CarritoServicio {
     // ------------------------------------------------------------------
     // Utilidades
     // ------------------------------------------------------------------
+
+    private static String exigirIdMueble(String idMueble) {
+        if (idMueble == null || idMueble.isBlank()) {
+            throw new ExcepcionNegocio(HttpStatus.BAD_REQUEST, "El mueble es obligatorio.");
+        }
+        return idMueble.trim();
+    }
+
+    private void validarStockDisponible(String idMueble, int cantidad) {
+        Mueble mueble = muebleRepositorio.buscarPorId(idMueble)
+                .orElseThrow(() -> new ExcepcionNegocio(HttpStatus.NOT_FOUND, "El mueble no existe."));
+
+        int stock = mueble.unidades() == null ? 0 : mueble.unidades();
+        if (cantidad > stock) {
+            throw new ExcepcionNegocio(HttpStatus.CONFLICT, "Stock insuficiente");
+        }
+    }
 
     /**
      * Validar Cantidad: no nula y entre 1 y CANTIDAD_MAXIMA. Devuelve la cantidad ya como int.

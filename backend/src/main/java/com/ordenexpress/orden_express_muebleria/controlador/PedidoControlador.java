@@ -1,5 +1,6 @@
 package com.ordenexpress.orden_express_muebleria.controlador;
 
+import com.ordenexpress.orden_express_muebleria.dto.EditarPedidoSolicitud;
 import com.ordenexpress.orden_express_muebleria.dto.PedidoRespuesta;
 import com.ordenexpress.orden_express_muebleria.dto.RegistrarPedidoSolicitud;
 import com.ordenexpress.orden_express_muebleria.seguridad.UsuarioAutenticado;
@@ -84,6 +85,19 @@ public class PedidoControlador {
     @PreAuthorize("hasRole('GESTOR')")
     public PedidoRespuesta rechazar(@PathVariable String id) {
         return pedidoServicio.rechazar(id);
+    }
+
+    /**
+     * PUT /api/pedidos/{id} → 200 con el pedido actualizado. Solo en estado PENDIENTE (si no → 409).
+     * CLIENTE (dueño): actualiza datos de entrega. GESTOR: actualiza ajusteUsd y recalcula totales.
+     * ADMIN: prohibido (403).
+     */
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('CLIENTE', 'GESTOR')")
+    public PedidoRespuesta editar(@AuthenticationPrincipal UsuarioAutenticado usuario,
+                                  @PathVariable String id,
+                                  @Valid @RequestBody EditarPedidoSolicitud solicitud) {
+        return pedidoServicio.editar(usuario.id(), usuario.rol(), id, solicitud);
     }
 
     /**
