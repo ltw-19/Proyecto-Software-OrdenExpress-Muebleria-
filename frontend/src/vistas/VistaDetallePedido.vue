@@ -330,6 +330,10 @@ function formatearFecha(isoString) {
         <section class="tarjeta tarjeta-totales">
           <h2>Resumen Financiero</h2>
           <div class="datos-lista">
+            <div v-if="pedido.ajusteUsd != null && Number(pedido.ajusteUsd) !== 0" class="linea-monto linea-ajuste">
+              <span>Ajuste USD:</span>
+              <strong>{{ Number(pedido.ajusteUsd) > 0 ? '+' : '' }}$ {{ formatoMoneda(pedido.ajusteUsd) }}</strong>
+            </div>
             <div class="linea-monto">
               <span>Total USD:</span>
               <strong class="total-usd">$ {{ formatoMoneda(pedido.totalUsd) }}</strong>
@@ -517,6 +521,11 @@ function formatearFecha(isoString) {
   justify-content: space-between;
   align-items: baseline;
   font-size: 1rem;
+}
+
+.linea-ajuste {
+  font-size: 0.92rem;
+  color: var(--color-nogal-secundario);
 }
 
 .total-usd {
