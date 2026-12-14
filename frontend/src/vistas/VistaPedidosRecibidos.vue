@@ -8,11 +8,17 @@ import VentanaFlotante from '../componentes/VentanaFlotante.vue'
 const pedidos = ref([])
 const cargando = ref(false)
 const procesandoId = ref(null)
+const guardandoAjuste = ref(false)
 const filtroEstado = ref('TODOS')
 const terminoBusqueda = ref('')
 const pedidoExpandidoId = ref(null)
 const mensajeError = ref('')
 const mensajeExito = ref('')
+
+// Estado para aplicar ajusteUsd (GESTOR en PENDIENTE)
+const pedidoAjuste = ref(null)
+const entradaAjusteUsd = ref('')
+const errorAjuste = ref('')
 
 // ── Ventana flotante reutilizable ────────────────────────────────────────────
 const ventana = ref({
@@ -74,6 +80,66 @@ const pedidosFiltrados = computed(() => {
 
 function alternarDetalle(id) {
   pedidoExpandidoId.value = pedidoExpandidoId.value === id ? null : id
+}
+
+function abrirAjuste(pedido) {
+  if (!sesion.esGestor.value || pedido.estado !== 'PENDIENTE') return
+  pedidoAjuste.value = pedido
+  const actual = pedido.ajusteUsd != null ? String(pedido.ajusteUsd) : '0.00'
+  entradaAjusteUsd.value = actual
+  errorAjuste.value = ''
+  mensajeError.value = ''
+  mensajeExito.value = ''
+}
+
+function cancelarAjuste() {
+  pedidoAjuste.value = null
+  entradaAjusteUsd.value = ''
+  errorAjuste.value = ''
+}
+
+function parsearAjusteDecimal(texto) {
+  const normalizado = String(texto ?? '').trim().replace(',', '.')
+  if (!normalizado) {
+    return { valido: false, error: 'Ingresa un monto de ajuste en USD (puede ser 0, positivo o negativo).' }
+  }
+  if (!/^-?\d+(\.\d{1,2})?$/.test(normalizado)) {
+    return { valido: false, error: 'Usa formato numérico válido con hasta 2 decimales (ej. 15.50 o -10).' }
+  }
+  const numero = Number(normalizado)
+  if (!Number.isFinite(numero)) {
+    return { valido: false, error: 'El ajuste en USD no es un número válido.' }
+  }
+  return { valido: true, valor: Number(numero.toFixed(2)) }
+}
+
+async function guardarAjuste() {
+  if (!pedidoAjuste.value) return
+  const parsed = parsearAjusteDecimal(entradaAjusteUsd.value)
+  if (!parsed.valido) {
+    errorAjuste.value = parsed.error
+    return
+  }
+
+  guardandoAjuste.value = true
+  errorAjuste.value = ''
+  mensajeError.value = ''
+  mensajeExito.value = ''
+
+  try {
+    const actualizado = await pedidoServicio.editarAjuste(pedidoAjuste.value.id, parsed.valor)
+    const idx = pedidos.value.findIndex((p) => p.id === pedidoAjuste.value.id)
+    if (idx !== -1) {
+      pedidos.value[idx] = actualizado
+    }
+    const numeroPedido = pedidoAjuste.value.numero
+    pedidoAjuste.value = null
+    mensajeExito.value = `Ajuste aplicado al pedido ${numeroPedido}. Totales actualizados.`
+  } catch (error) {
+    errorAjuste.value = extraerMensajeError(error, 'No se pudo aplicar el ajuste al pedido.')
+  } finally {
+    guardandoAjuste.value = false
+  }
 }
 
 // ACCIONES EXCLUSIVAS DEL GESTOR DE VENTAS
@@ -242,7 +308,7 @@ function formatearFecha(isoString) {
           </span>
         </div>
         <p v-if="sesion.esGestor.value" class="subtitulo">
-          Como Gestor de Ventas, puedes revisar, aprobar (con descuento de stock) o rechazar pre-ordenes pendientes.
+          Como Gestor de Ventas, puedes revisar, aplicar ajustes en USD, aprobar (con descuento de stock) o rechazar pre-ordenes pendientes.
         </p>
         <p v-else class="subtitulo">
           Modo Administrador (solo lectura): consulta global de pedidos y estados sin gestión de inventario.
@@ -280,6 +346,59 @@ function formatearFecha(isoString) {
             @click="confirmarVentana"
           >
             {{ ventana.textoBoton }}
+          </button>
+        </div>
+      </template>
+    </VentanaFlotante>
+
+    <!-- Modal para aplicar ajusteUsd (GESTOR en PENDIENTE) -->
+    <VentanaFlotante
+      :mostrar="!!pedidoAjuste"
+      tipo="info"
+      :titulo="`Ajuste en USD — ${pedidoAjuste?.numero || ''}`"
+      mensaje="Ingresa un recargo positivo o descuento negativo en USD (hasta 2 decimales). El total resultante debe ser mayor a 0."
+      :cerrar-al-fondo="false"
+      :cerrar-con-escape="true"
+      @cerrar="cancelarAjuste"
+    >
+      <form class="formulario-ajuste-usd" @submit.prevent="guardarAjuste" novalidate>
+        <div class="grupo-campo">
+          <label for="input-ajuste-usd" class="etiqueta">
+            Ajuste (USD) <span class="requerido">*</span>
+          </label>
+          <input
+            id="input-ajuste-usd"
+            v-model="entradaAjusteUsd"
+            type="text"
+            inputmode="decimal"
+            class="campo-texto"
+            :class="{ 'con-error': errorAjuste }"
+            placeholder="0.00"
+            required
+          />
+          <span v-if="errorAjuste" class="texto-error">
+            {{ errorAjuste }}
+          </span>
+        </div>
+      </form>
+
+      <template #acciones>
+        <div class="acciones-confirmacion">
+          <button
+            type="button"
+            class="btn btn-secundario"
+            :disabled="guardandoAjuste"
+            @click="cancelarAjuste"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-primario"
+            :disabled="guardandoAjuste"
+            @click="guardarAjuste"
+          >
+            {{ guardandoAjuste ? 'Aplicando...' : 'Aplicar Ajuste' }}
           </button>
         </div>
       </template>
@@ -394,7 +513,12 @@ function formatearFecha(isoString) {
                 <strong>{{ pedido.entrega?.nombre }} {{ pedido.entrega?.apellido }}</strong>
               </td>
               <td>{{ pedido.entrega?.telefono }}</td>
-              <td><strong>$ {{ formatoMoneda(pedido.totalUsd) }}</strong></td>
+              <td>
+                <strong>$ {{ formatoMoneda(pedido.totalUsd) }}</strong>
+                <div v-if="pedido.ajusteUsd != null && Number(pedido.ajusteUsd) !== 0" class="ajuste-subtexto">
+                  Ajuste: {{ Number(pedido.ajusteUsd) > 0 ? '+' : '' }}$ {{ formatoMoneda(pedido.ajusteUsd) }}
+                </div>
+              </td>
               <td><small>Bs. {{ formatoMoneda(pedido.totalBs) }}</small></td>
               <td>
                 <span
@@ -416,8 +540,19 @@ function formatearFecha(isoString) {
                     👁️ Detalle
                   </router-link>
 
-                  <!-- GESTOR: Puede Aprobar y Rechazar si está PENDIENTE, y Eliminar -->
+                  <!-- GESTOR: Puede Ajustar, Aprobar y Rechazar si está PENDIENTE, y Eliminar -->
                   <template v-if="sesion.esGestor.value">
+                    <button
+                      v-if="pedido.estado === 'PENDIENTE'"
+                      type="button"
+                      class="btn-accion btn-accion-ajuste"
+                      :disabled="procesandoId === pedido.id"
+                      title="Aplicar ajuste en USD"
+                      @click="abrirAjuste(pedido)"
+                    >
+                      💲 Ajuste
+                    </button>
+
                     <button
                       v-if="pedido.estado === 'PENDIENTE'"
                       type="button"
@@ -479,6 +614,9 @@ function formatearFecha(isoString) {
                     <p><strong>Destinatario:</strong> {{ pedido.entrega?.nombre }} {{ pedido.entrega?.apellido }}</p>
                     <p><strong>Teléfono:</strong> {{ pedido.entrega?.telefono }}</p>
                     <p><strong>Dirección:</strong> {{ pedido.entrega?.direccion }}</p>
+                    <p v-if="pedido.ajusteUsd != null && Number(pedido.ajusteUsd) !== 0">
+                      <strong>Ajuste USD:</strong> {{ Number(pedido.ajusteUsd) > 0 ? '+' : '' }}$ {{ formatoMoneda(pedido.ajusteUsd) }}
+                    </p>
                     <p class="tasa-nota">
                       <strong>Tasa BCV congelada:</strong> 1 USD = Bs. {{ formatoMoneda(pedido.tasaBcv) }}
                     </p>
@@ -517,6 +655,9 @@ function formatearFecha(isoString) {
           <div class="cuerpo-movil">
             <p><strong>Cliente:</strong> {{ pedido.entrega?.nombre }} {{ pedido.entrega?.apellido }}</p>
             <p><strong>Teléfono:</strong> {{ pedido.entrega?.telefono }}</p>
+            <p v-if="pedido.ajusteUsd != null && Number(pedido.ajusteUsd) !== 0">
+              <strong>Ajuste USD:</strong> {{ Number(pedido.ajusteUsd) > 0 ? '+' : '' }}$ {{ formatoMoneda(pedido.ajusteUsd) }}
+            </p>
             <div class="totales-movil">
               <strong class="total-usd-movil">$ {{ formatoMoneda(pedido.totalUsd) }} USD</strong>
               <span class="total-bs-movil">Bs. {{ formatoMoneda(pedido.totalBs) }}</span>
@@ -532,6 +673,15 @@ function formatearFecha(isoString) {
             </router-link>
 
             <div v-if="sesion.esGestor.value" class="acciones-movil-gestor">
+              <button
+                v-if="pedido.estado === 'PENDIENTE'"
+                type="button"
+                class="btn-accion btn-accion-ajuste"
+                :disabled="procesandoId === pedido.id"
+                @click="abrirAjuste(pedido)"
+              >
+                💲 Ajuste
+              </button>
               <button
                 v-if="pedido.estado === 'PENDIENTE'"
                 type="button"
@@ -664,6 +814,12 @@ function formatearFecha(isoString) {
   vertical-align: middle;
 }
 
+.ajuste-subtexto {
+  font-size: 0.76rem;
+  color: var(--color-nogal-secundario);
+  margin-top: 0.15rem;
+}
+
 .celda-numero {
   display: flex;
   align-items: center;
@@ -742,6 +898,16 @@ function formatearFecha(isoString) {
 }
 
 .btn-accion-detalle:hover {
+  background-color: var(--color-nogal-claro);
+}
+
+.btn-accion-ajuste {
+  background-color: var(--color-nogal-fondo);
+  color: var(--color-nogal-primario);
+  border: 1px solid var(--color-nogal-secundario);
+}
+
+.btn-accion-ajuste:hover:not(:disabled) {
   background-color: var(--color-nogal-claro);
 }
 
@@ -904,6 +1070,12 @@ function formatearFecha(isoString) {
 .acciones-movil-gestor {
   display: flex;
   gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.formulario-ajuste-usd {
+  text-align: left;
+  margin-top: 0.75rem;
 }
 
 @media (max-width: 860px) {

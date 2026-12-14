@@ -32,6 +32,20 @@ export const carritoServicio = {
   },
 
   /**
+   * Modificar la cantidad de un ítem existente en el carrito.
+   * PUT /api/carrito/items/{idMueble}
+   * @param {string} idMueble
+   * @param {number} cantidad
+   */
+  async modificarCantidad(idMueble, cantidad) {
+    const respuesta = await api.put(`/api/carrito/items/${idMueble}`, {
+      cantidad: parseInt(cantidad, 10)
+    })
+    totalItemsCarrito.value = respuesta.data?.cantidadItems ?? 0
+    return respuesta.data
+  },
+
+  /**
    * Eliminar un mueble del carrito.
    * DELETE /api/carrito/items/{idMueble}
    * @param {string} idMueble
