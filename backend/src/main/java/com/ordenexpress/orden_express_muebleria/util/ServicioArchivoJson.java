@@ -67,10 +67,10 @@ public class ServicioArchivoJson {
 
     /**
      * @param directorio carpeta donde viven los JSON (propiedad app.datos.directorio,
-     *                   por defecto "datos", relativa a donde se ejecuta el servidor).
+     *                   por defecto "datos", relativa al módulo backend).
      */
     public ServicioArchivoJson(@Value("${app.datos.directorio:datos}") String directorio) {
-        this.directorioDatos = Paths.get(directorio).toAbsolutePath().normalize();
+        this.directorioDatos = resolverDirectorioDatos(directorio);
 
         // Spring Boot 4 usa Jackson 3: el JsonMapper es inmutable y se configura con un "builder".
         // Jackson 3 ya incluye soporte de fechas (Instant, LocalDateTime) y las guarda como
@@ -251,6 +251,22 @@ public class ServicioArchivoJson {
             }
             throw falla("No se pudo guardar el archivo " + nombreArchivo, e);
         }
+    }
+
+    /**
+     * Si el servidor arranca desde la raíz del proyecto (por ejemplo desde IntelliJ IDEA) con una ruta
+     * relativa como "datos", redirige a "backend/datos" para unificar los JSON con Maven e iniciar.bat.
+     */
+    private static Path resolverDirectorioDatos(String directorio) {
+        String valor = (directorio == null || directorio.isBlank()) ? "datos" : directorio.trim();
+        Path ruta = Paths.get(valor);
+        if (!ruta.isAbsolute()
+                && !Files.isRegularFile(Paths.get("pom.xml"))
+                && Files.isRegularFile(Paths.get("backend", "pom.xml"))
+                && !ruta.normalize().startsWith(Paths.get("backend"))) {
+            return Paths.get("backend").resolve(ruta).toAbsolutePath().normalize();
+        }
+        return ruta.toAbsolutePath().normalize();
     }
 
     /** Convierte un nombre de archivo en ruta dentro de la carpeta de datos (y nunca fuera de ella). */
