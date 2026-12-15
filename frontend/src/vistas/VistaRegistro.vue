@@ -29,6 +29,10 @@ const erroresValidacion = ref({
   direccion: ''
 })
 
+function bytesUtf8(texto) {
+  return new TextEncoder().encode(texto || '').length
+}
+
 function limpiarTelefono(tel) {
   // Quita espacios, guiones y paréntesis según restricción de negocio
   return tel.replace(/[\s\-\(\)]/g, '')
@@ -78,8 +82,14 @@ function validarCampos() {
   if (!formulario.value.clave) {
     erroresValidacion.value.clave = 'La contraseña es obligatoria.'
     valido = false
+  } else if (!formulario.value.clave.trim()) {
+    erroresValidacion.value.clave = 'La contraseña no puede contener solo espacios.'
+    valido = false
   } else if (formulario.value.clave.length < 8 || formulario.value.clave.length > 64) {
     erroresValidacion.value.clave = 'La contraseña debe tener entre 8 y 64 caracteres.'
+    valido = false
+  } else if (bytesUtf8(formulario.value.clave) > 72) {
+    erroresValidacion.value.clave = 'La contraseña supera el límite permitido de 72 bytes UTF-8.'
     valido = false
   }
 
@@ -235,6 +245,7 @@ async function manejarRegistro() {
               id="clave"
               v-model="formulario.clave"
               type="password"
+              maxlength="64"
               class="campo-texto"
               :class="{ 'con-error': erroresValidacion.clave }"
               placeholder="Mínimo 8 caracteres"
@@ -253,6 +264,7 @@ async function manejarRegistro() {
               id="confirmarClave"
               v-model="formulario.confirmarClave"
               type="password"
+              maxlength="64"
               class="campo-texto"
               :class="{ 'con-error': erroresValidacion.confirmarClave }"
               placeholder="Repite tu contraseña"

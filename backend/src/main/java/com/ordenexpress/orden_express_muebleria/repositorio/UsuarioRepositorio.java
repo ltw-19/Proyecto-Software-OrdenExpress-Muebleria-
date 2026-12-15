@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 
 /** Acceso a usuarios.json. Solo sabe leer y guardar usuarios; no contiene reglas de negocio. */
@@ -31,13 +32,15 @@ public class UsuarioRepositorio {
     }
 
     public Optional<Usuario> buscarPorId(String id) {
-        return listar().stream().filter(u -> u.id().equals(id)).findFirst();
+        return listar().stream().filter(u -> Objects.equals(u.id(), id)).findFirst();
     }
 
     /** El correo se compara sin importar mayúsculas ni espacios sobrantes. */
     public Optional<Usuario> buscarPorCorreo(String correo) {
         String buscado = correo == null ? "" : correo.trim().toLowerCase(Locale.ROOT);
-        return listar().stream().filter(u -> u.correo().equalsIgnoreCase(buscado)).findFirst();
+        return listar().stream()
+                .filter(u -> u.correo() != null && u.correo().equalsIgnoreCase(buscado))
+                .findFirst();
     }
 
     /**
@@ -49,7 +52,8 @@ public class UsuarioRepositorio {
      */
     public boolean agregarSiCorreoNoExiste(Usuario nuevo) {
         return archivos.modificarLista(ARCHIVO, Usuario.class, lista -> {
-            boolean existe = lista.stream().anyMatch(u -> u.correo().equalsIgnoreCase(nuevo.correo()));
+            boolean existe = lista.stream()
+                    .anyMatch(u -> u.correo() != null && u.correo().equalsIgnoreCase(nuevo.correo()));
             if (existe) {
                 return false;
             }
@@ -78,7 +82,9 @@ public class UsuarioRepositorio {
             }
             // El correo debe ser único entre las DEMÁS cuentas (la propia cuenta puede conservarlo).
             boolean correoEnUso = lista.stream()
-                    .anyMatch(u -> !u.id().equals(id) && u.correo().equalsIgnoreCase(correo));
+                    .anyMatch(u -> !Objects.equals(u.id(), id)
+                            && u.correo() != null
+                            && u.correo().equalsIgnoreCase(correo));
             if (correoEnUso) {
                 return new ResultadoActualizacion(ResultadoActualizacion.Estado.CORREO_EN_USO, null);
             }
@@ -115,7 +121,7 @@ public class UsuarioRepositorio {
     public boolean actualizarClave(String id, String hashAnterior, String hashNuevo) {
         return archivos.modificarLista(ARCHIVO, Usuario.class, lista -> {
             int posicion = posicionDe(lista, id);
-            if (posicion < 0 || !lista.get(posicion).claveHash().equals(hashAnterior)) {
+            if (posicion < 0 || !Objects.equals(lista.get(posicion).claveHash(), hashAnterior)) {
                 return false;
             }
             Usuario actual = lista.get(posicion);
@@ -127,7 +133,7 @@ public class UsuarioRepositorio {
 
     private static int posicionDe(List<Usuario> lista, String id) {
         for (int i = 0; i < lista.size(); i++) {
-            if (lista.get(i).id().equals(id)) {
+            if (Objects.equals(lista.get(i).id(), id)) {
                 return i;
             }
         }

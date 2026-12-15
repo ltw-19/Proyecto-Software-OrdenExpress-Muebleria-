@@ -108,7 +108,8 @@ p {
 }
 
 .campo-texto.con-error,
-.campo-selector.con-error {
+.campo-selector.con-error,
+.campo-area.con-error {
   border-color: var(--color-error);
 }
 

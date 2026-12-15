@@ -482,6 +482,9 @@ async function cambiarContrasena() {
 }
 
 .grupo-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
   border: none;
   padding: 0;
   margin: 0;

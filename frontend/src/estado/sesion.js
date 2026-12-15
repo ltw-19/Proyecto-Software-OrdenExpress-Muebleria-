@@ -1,7 +1,17 @@
 import { ref, computed } from 'vue'
 
-const token = ref(localStorage.getItem('token') || '')
-const usuario = ref(JSON.parse(localStorage.getItem('usuario') || 'null'))
+function leerUsuarioGuardado() {
+  try {
+    return JSON.parse(localStorage.getItem('usuario') || 'null')
+  } catch {
+    localStorage.removeItem('token')
+    localStorage.removeItem('usuario')
+    return null
+  }
+}
+
+const usuario = ref(leerUsuarioGuardado())
+const token = ref(usuario.value ? (localStorage.getItem('token') || '') : '')
 
 export const sesion = {
   // Estado reactivo
@@ -9,7 +19,7 @@ export const sesion = {
   usuario,
 
   // Getters computados
-  estaAutenticado: computed(() => Boolean(token.value)),
+  estaAutenticado: computed(() => Boolean(token.value && usuario.value)),
   esAdmin: computed(() => usuario.value?.rol === 'ADMIN'),
   esGestor: computed(() => usuario.value?.rol === 'GESTOR'),
   esCliente: computed(() => usuario.value?.rol === 'CLIENTE'),

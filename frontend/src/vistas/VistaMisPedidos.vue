@@ -25,6 +25,7 @@ const erroresEntrega = ref({
   telefono: '',
   direccion: ''
 })
+const errorEdicionEntrega = ref('')
 
 // Ventana flotante para confirmar eliminación y mostrar resultados
 const ventana = ref({
@@ -82,6 +83,7 @@ function abrirEdicionEntrega(pedido) {
     direccion: pedido.entrega?.direccion || ''
   }
   erroresEntrega.value = { nombre: '', apellido: '', telefono: '', direccion: '' }
+  errorEdicionEntrega.value = ''
   mensajeError.value = ''
   mensajeExito.value = ''
 }
@@ -89,6 +91,7 @@ function abrirEdicionEntrega(pedido) {
 function cancelarEdicionEntrega() {
   pedidoEditando.value = null
   erroresEntrega.value = { nombre: '', apellido: '', telefono: '', direccion: '' }
+  errorEdicionEntrega.value = ''
 }
 
 function validarFormularioEntrega() {
@@ -129,6 +132,7 @@ async function guardarEdicionEntrega() {
   if (!pedidoEditando.value || !validarFormularioEntrega()) return
 
   guardandoEntrega.value = true
+  errorEdicionEntrega.value = ''
   mensajeError.value = ''
   mensajeExito.value = ''
 
@@ -148,7 +152,7 @@ async function guardarEdicionEntrega() {
     pedidoEditando.value = null
     mensajeExito.value = `Datos de entrega del pedido ${numeroPedido} actualizados correctamente.`
   } catch (error) {
-    mensajeError.value = extraerMensajeError(error, 'No se pudieron actualizar los datos de entrega.')
+    errorEdicionEntrega.value = extraerMensajeError(error, 'No se pudieron actualizar los datos de entrega.')
   } finally {
     guardandoEntrega.value = false
   }
@@ -279,10 +283,16 @@ function formatearFecha(isoString) {
       :titulo="`Editar Datos de Entrega — ${pedidoEditando?.numero || ''}`"
       mensaje="Solo se pueden modificar los datos de entrega mientras el pedido esté en estado PENDIENTE."
       :cerrar-al-fondo="false"
-      :cerrar-con-escape="true"
+      :cerrar-con-escape="!guardandoEntrega"
       @cerrar="cancelarEdicionEntrega"
     >
       <form class="formulario-edicion-entrega" @submit.prevent="guardarEdicionEntrega" novalidate>
+        <AlertaMensaje
+          v-if="errorEdicionEntrega"
+          tipo="error"
+          :mensaje="errorEdicionEntrega"
+          @cerrar="errorEdicionEntrega = ''"
+        />
         <div class="grupo-campo">
           <label for="edit-entrega-nombre" class="etiqueta">
             Nombre <span class="requerido">*</span>
@@ -517,7 +527,7 @@ function formatearFecha(isoString) {
             </button>
             <button
               type="button"
-              class="btn btn-peligro btn-sm"
+              class="btn btn-outline btn-sm btn-peligro-outline"
               :disabled="eliminandoId === pedido.id"
               @click="eliminarPedido(pedido)"
             >
@@ -746,6 +756,18 @@ function formatearFecha(isoString) {
 .btn-sm {
   padding: 0.45rem 0.85rem;
   font-size: 0.85rem;
+}
+
+.btn-peligro-outline {
+  background-color: transparent;
+  color: #B71C1C;
+  border-color: #E5A9A9;
+}
+
+.btn-peligro-outline:hover:not(:disabled) {
+  background-color: #FDECEA;
+  color: #B71C1C;
+  border-color: #C62828;
 }
 
 .formulario-edicion-entrega {

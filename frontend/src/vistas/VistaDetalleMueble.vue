@@ -411,7 +411,7 @@ async function anadirAlCarrito() {
     mensajeExito.value = `¡Se agregó "${mueble.value.nombre}" (${num} unid.) a tu carrito!`
   } catch (error) {
     const errorMsg = extraerMensajeError(error, 'No se pudo añadir el mueble al carrito.')
-    const esStockInsuficiente = errorMsg.toLowerCase().includes('stock') || error.response?.status === 409
+    const esStockInsuficiente = errorMsg.toLowerCase().includes('stock')
 
     if (esStockInsuficiente) {
       ventanaFlotante.value = {
@@ -421,6 +421,15 @@ async function anadirAlCarrito() {
           ? `No hay suficiente stock disponible para añadir ${num} unidad(es) de «${mueble.value.nombre}» a tu carrito. Por favor, selecciona una cantidad menor.`
           : errorMsg,
         tipo: 'error',
+        textoBoton: 'Entendido',
+        accionPendiente: null
+      }
+    } else if (error.response?.status === 409) {
+      ventanaFlotante.value = {
+        mostrar: true,
+        titulo: 'Mueble ya en el carrito',
+        mensaje: errorMsg,
+        tipo: 'aviso',
         textoBoton: 'Entendido',
         accionPendiente: null
       }
@@ -857,7 +866,7 @@ async function anadirAlCarrito() {
                     <button
                       v-if="puedeEliminarResena(resena) && resenaEditandoId !== resena.id"
                       type="button"
-                      class="btn btn-xs btn-peligro"
+                      class="btn btn-outline btn-xs btn-peligro"
                       :disabled="eliminandoResenaId === resena.id"
                       @click="solicitarEliminacionResena(resena)"
                     >
@@ -1522,15 +1531,15 @@ async function anadirAlCarrito() {
 }
 
 .btn-peligro {
-  background-color: var(--color-error);
-  color: #FFFFFF;
-  border-color: var(--color-error);
+  background-color: transparent;
+  color: #B71C1C;
+  border-color: #E5A9A9;
 }
 
 .btn-peligro:hover:not(:disabled) {
-  background-color: #B71C1C;
-  border-color: #B71C1C;
-  color: #FFFFFF;
+  background-color: #FDECEA;
+  color: #B71C1C;
+  border-color: #C62828;
 }
 
 .acciones-modal-confirmacion {

@@ -322,6 +322,9 @@ public class PedidoServicio {
      * @param rol       rol de quien elimina (CLIENTE o GESTOR).
      */
     public void eliminar(String idUsuario, Rol rol, String idPedido) {
+        if (rol != Rol.CLIENTE && rol != Rol.GESTOR) {
+            throw new ExcepcionNegocio(HttpStatus.FORBIDDEN, "No tienes permisos para eliminar pedidos.");
+        }
         String id = exigirId(idPedido);
         Pedido eliminado = pedidoRepositorio.eliminar(id, pedido -> {
             if (rol == Rol.CLIENTE) {

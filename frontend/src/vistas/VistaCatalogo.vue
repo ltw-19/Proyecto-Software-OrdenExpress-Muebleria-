@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { sesion } from '../estado/sesion.js'
 import { muebleServicio, extraerMensajeError } from '../servicios/muebleServicio.js'
 import { carritoServicio } from '../servicios/carritoServicio.js'
@@ -15,6 +15,8 @@ const cargando = ref(false)
 const mensajeError = ref('')
 const mensajeAviso = ref('')
 let temporizadorBusqueda = null
+let secuenciaCarga = 0
+let omitirDebounceBusqueda = false
 
 onMounted(async () => {
   await Promise.all([
@@ -23,9 +25,20 @@ onMounted(async () => {
   ])
 })
 
+onUnmounted(() => {
+  if (temporizadorBusqueda) {
+    clearTimeout(temporizadorBusqueda)
+    temporizadorBusqueda = null
+  }
+})
+
 // Búsqueda con debounce para mejorar la experiencia de usuario
 watch(busqueda, () => {
   if (temporizadorBusqueda) clearTimeout(temporizadorBusqueda)
+  if (omitirDebounceBusqueda) {
+    omitirDebounceBusqueda = false
+    return
+  }
   temporizadorBusqueda = setTimeout(() => {
     cargarMuebles()
   }, 350)
@@ -47,6 +60,7 @@ async function cargarCategorias() {
 }
 
 async function cargarMuebles() {
+  const secuenciaActual = ++secuenciaCarga
   cargando.value = true
   mensajeError.value = ''
 
@@ -55,22 +69,37 @@ async function cargarMuebles() {
       busqueda: busqueda.value,
       categoria: categoriaSeleccionada.value
     })
+    if (secuenciaActual !== secuenciaCarga) return
     muebles.value = Array.isArray(resultado) ? resultado : []
   } catch (error) {
+    if (secuenciaActual !== secuenciaCarga) return
     mensajeError.value = extraerMensajeError(
       error,
       'No se pudo cargar el catálogo de muebles. Por favor intenta nuevamente.'
     )
     muebles.value = []
   } finally {
-    cargando.value = false
+    if (secuenciaActual === secuenciaCarga) {
+      cargando.value = false
+    }
   }
 }
 
 function limpiarFiltros() {
-  busqueda.value = ''
+  if (temporizadorBusqueda) {
+    clearTimeout(temporizadorBusqueda)
+    temporizadorBusqueda = null
+  }
+  const cambioCategoria = categoriaSeleccionada.value !== 'TODAS'
+  const cambioBusqueda = busqueda.value !== ''
+  if (cambioBusqueda) {
+    omitirDebounceBusqueda = true
+    busqueda.value = ''
+  }
   categoriaSeleccionada.value = 'TODAS'
-  cargarMuebles()
+  if (!cambioCategoria && cambioBusqueda) {
+    cargarMuebles()
+  }
 }
 
 const mensajeExito = ref('')
@@ -97,7 +126,7 @@ async function manejarAnadirCarrito({ mueble, cantidad }) {
     mensajeExito.value = `¡Se agregó "${mueble.nombre}" (${cantidad} unid.) a tu carrito con éxito!`
   } catch (error) {
     const errorMsg = extraerMensajeError(error, 'No se pudo añadir el mueble al carrito.')
-    const esStockInsuficiente = errorMsg.toLowerCase().includes('stock') || error.response?.status === 409
+    const esStockInsuficiente = errorMsg.toLowerCase().includes('stock')
 
     if (esStockInsuficiente) {
       ventanaFlotante.value = {
@@ -107,6 +136,13 @@ async function manejarAnadirCarrito({ mueble, cantidad }) {
           ? `No hay suficiente stock disponible para añadir ${cantidad} unidad(es) de «${mueble.nombre}» a tu carrito. Por favor, selecciona una cantidad menor.`
           : errorMsg,
         tipo: 'error'
+      }
+    } else if (error.response?.status === 409) {
+      ventanaFlotante.value = {
+        mostrar: true,
+        titulo: 'Mueble ya en el carrito',
+        mensaje: errorMsg,
+        tipo: 'aviso'
       }
     } else {
       mensajeError.value = errorMsg

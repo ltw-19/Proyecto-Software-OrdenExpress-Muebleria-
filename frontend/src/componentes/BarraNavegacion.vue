@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { sesion } from '../estado/sesion.js'
 import { carritoServicio, totalItemsCarrito } from '../servicios/carritoServicio.js'
@@ -7,15 +7,25 @@ import { carritoServicio, totalItemsCarrito } from '../servicios/carritoServicio
 const router = useRouter()
 const menuAbierto = ref(false)
 
-onMounted(async () => {
-  if (sesion.esCliente.value) {
+async function sincronizarContadorCarrito() {
+  if (sesion.estaAutenticado.value && sesion.esCliente.value) {
     try {
       await carritoServicio.consultar()
     } catch {
       // Ignorar fallo silencioso al montar si el token expiró
     }
+  } else {
+    carritoServicio.actualizarContador(0)
   }
-})
+}
+
+watch(
+  () => [sesion.estaAutenticado.value, sesion.esCliente.value],
+  () => {
+    sincronizarContadorCarrito()
+  },
+  { immediate: true }
+)
 
 function alternarMenu() {
   menuAbierto.value = !menuAbierto.value
@@ -27,6 +37,7 @@ function cerrarMenu() {
 
 function salir() {
   cerrarMenu()
+  carritoServicio.actualizarContador(0)
   sesion.cerrarSesion()
   router.push('/ingreso')
 }

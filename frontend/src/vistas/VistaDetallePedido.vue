@@ -285,7 +285,7 @@ function formatearFecha(isoString) {
           <button
             v-if="pedido.estado === 'PENDIENTE'"
             type="button"
-            class="btn btn-aprobar"
+            class="btn btn-outline btn-aprobar-outline"
             :disabled="procesando"
             @click="aprobar"
           >
@@ -294,7 +294,7 @@ function formatearFecha(isoString) {
           <button
             v-if="pedido.estado === 'PENDIENTE'"
             type="button"
-            class="btn btn-rechazar"
+            class="btn btn-outline btn-rechazar-outline"
             :disabled="procesando"
             @click="rechazar"
           >
@@ -302,7 +302,7 @@ function formatearFecha(isoString) {
           </button>
           <button
             type="button"
-            class="btn btn-peligro"
+            class="btn btn-outline btn-peligro-outline"
             :disabled="procesando"
             @click="eliminar"
           >
@@ -496,6 +496,42 @@ function formatearFecha(isoString) {
 
 .btn-rechazar:hover:not(:disabled) {
   background-color: #BF360C;
+}
+
+.btn-aprobar-outline {
+  background-color: transparent;
+  color: var(--color-exito);
+  border-color: #A5D6A7;
+}
+
+.btn-aprobar-outline:hover:not(:disabled) {
+  background-color: var(--color-exito-fondo);
+  color: var(--color-exito);
+  border-color: var(--color-exito);
+}
+
+.btn-rechazar-outline {
+  background-color: transparent;
+  color: var(--color-aviso);
+  border-color: #FFCC80;
+}
+
+.btn-rechazar-outline:hover:not(:disabled) {
+  background-color: var(--color-aviso-fondo);
+  color: var(--color-aviso);
+  border-color: var(--color-aviso);
+}
+
+.btn-peligro-outline {
+  background-color: transparent;
+  color: #B71C1C;
+  border-color: #E5A9A9;
+}
+
+.btn-peligro-outline:hover:not(:disabled) {
+  background-color: #FDECEA;
+  color: #B71C1C;
+  border-color: #C62828;
 }
 
 .cuadricula-info {
