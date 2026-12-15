@@ -857,7 +857,7 @@ async function anadirAlCarrito() {
                     <button
                       v-if="puedeEliminarResena(resena) && resenaEditandoId !== resena.id"
                       type="button"
-                      class="btn btn-outline btn-xs btn-peligro"
+                      class="btn btn-xs btn-peligro"
                       :disabled="eliminandoResenaId === resena.id"
                       @click="solicitarEliminacionResena(resena)"
                     >
@@ -1522,13 +1522,15 @@ async function anadirAlCarrito() {
 }
 
 .btn-peligro {
-  color: #B71C1C;
-  border-color: #E5A9A9;
+  background-color: var(--color-error);
+  color: #FFFFFF;
+  border-color: var(--color-error);
 }
 
 .btn-peligro:hover:not(:disabled) {
-  background-color: #FDECEA;
-  border-color: #C62828;
+  background-color: #B71C1C;
+  border-color: #B71C1C;
+  color: #FFFFFF;
 }
 
 .acciones-modal-confirmacion {

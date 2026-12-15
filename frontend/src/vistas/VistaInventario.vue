@@ -690,7 +690,7 @@ function formatearBs(valor) {
                 <button
                   v-if="sesion.esAdmin.value"
                   type="button"
-                  class="btn btn-outline btn-xs btn-peligro"
+                  class="btn btn-xs btn-peligro"
                   :disabled="eliminandoId === m.id"
                   @click="solicitarEliminacion(m)"
                 >
@@ -749,7 +749,7 @@ function formatearBs(valor) {
             <button
               v-if="sesion.esAdmin.value"
               type="button"
-              class="btn btn-outline btn-sm btn-peligro"
+              class="btn btn-sm btn-peligro"
               :disabled="eliminandoId === m.id"
               @click="solicitarEliminacion(m)"
             >
@@ -1245,12 +1245,14 @@ function formatearBs(valor) {
 }
 
 .btn-peligro {
-  color: #B71C1C;
-  border-color: #E5A9A9;
+  background-color: var(--color-error);
+  color: #FFFFFF;
+  border-color: var(--color-error);
 }
 
 .btn-peligro:hover:not(:disabled) {
-  background-color: #FDECEA;
+  background-color: #B71C1C;
+  color: #FFFFFF;
   border-color: #C62828;
 }
 
